@@ -47,6 +47,15 @@ body.tilt #pedPad, body.autoped #pedPad{display:none;}
 body.tilt #bAct{right:calc(max(10px,env(safe-area-inset-right)) + min(46vw,260px) + 14px);bottom:10px;}
 body:not(.touch) #bAct{right:24px;bottom:24px;}
 #topBtns{position:fixed;z-index:22;top:max(8px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));gap:6px;}
+/* ---------- barra do replay ---------- */
+#rep{position:fixed;z-index:30;left:50%;transform:translateX(-50%);bottom:max(6px,env(safe-area-inset-bottom));width:min(700px,96vw);
+  display:none;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 10px;border-radius:17px;background:var(--plate);border:1px solid var(--line);backdrop-filter:blur(4px);}
+body.rep #rep{display:flex;}
+#rep button{height:31px;min-width:46px;padding:0 11px;border-radius:16px;background:rgba(255,243,224,.08);border:1px solid var(--line);font-size:11.5px;font-weight:800;letter-spacing:.06em;}
+#rep button.go{background:linear-gradient(180deg,#ffc14a,#d2562b);border-color:transparent;color:#2a1206;}
+#repBar{position:relative;flex:1 1 130px;height:14px;min-width:90px;border-radius:7px;background:rgba(255,243,224,.13);cursor:pointer;touch-action:none;}
+#repFill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:7px;background:linear-gradient(90deg,#d2562b,#ffc14a);pointer-events:none;}
+#repInfo{font-size:11.5px;font-weight:800;color:var(--gold);min-width:92px;text-align:center;font-variant-numeric:tabular-nums;}
 #topBtns button{height:36px;min-width:44px;padding:0 10px;border-radius:18px;background:var(--plate);border:1px solid var(--line);font-size:10.5px;font-weight:800;letter-spacing:.08em;backdrop-filter:blur(3px);}
 #topBtns button.on{background:rgba(142,224,106,.28);border-color:var(--green);}
 
@@ -112,6 +121,12 @@ table.res{width:100%;border-collapse:collapse;margin:10px 0 2px;font-size:13px;}
 <button id="bAct"></button>
 <div id="topBtns"><button id="bCtr">CENTRO</button><button id="bTilt">GIRO</button><button id="bCam">CÂM</button><button id="bPause">☰</button></div>
 
+<div id="rep">
+  <button id="repPlay">PAUSA</button><button id="repBack">−5s</button><button id="repSpd">1×</button><button id="repCam">CÂM</button>
+  <div id="repBar"><div id="repFill"></div></div>
+  <span id="repInfo"></span><button id="repExit" class="go">SAIR</button>
+</div>
+
 <div id="menu" class="ov">
   <div class="brand">
     <div class="t1">TERRA</div><div class="t2">VERMELHA</div>
@@ -121,7 +136,7 @@ table.res{width:100%;border-collapse:collapse;margin:10px 0 2px;font-size:13px;}
   <div>
     <div id="cards" class="cards"></div>
     <div class="opts">
-      <button class="chip" id="oTilt">Giroscópio</button><button class="chip" id="oPed"></button><button class="chip" id="oSim"></button><button class="chip" id="oGfx"></button><button class="chip" id="oShd"></button><button class="chip" id="oSnd"></button>
+      <button class="chip" id="oTilt">Giroscópio</button><button class="chip" id="oPed"></button><button class="chip" id="oSim"></button><button class="chip" id="oGfx"></button><button class="chip" id="oShd"></button><button class="chip" id="oRep"></button><button class="chip" id="oSnd"></button>
       <span class="st" id="oStamps"></span>
     </div>
   </div>
@@ -137,7 +152,7 @@ table.res{width:100%;border-collapse:collapse;margin:10px 0 2px;font-size:13px;}
 <div id="pause" class="ov sheet-wrap"><div class="sheet">
   <div class="k">Pausa</div><h2 id="paName"></h2>
   <div class="row"><button class="btn go" id="paGo">CONTINUAR</button><button class="btn" id="paRestart">REINICIAR</button><button class="btn" id="paMenu">MENU</button></div>
-  <div class="row"><button class="btn" id="paMap">MAPA</button><button class="btn" id="paPed"></button><button class="btn" id="paSim"></button><button class="btn" id="paGfx"></button><button class="btn" id="paShd"></button><button class="btn" id="paSnd"></button><button class="btn" id="paEng">CORTAR MOTOR (TREINO)</button></div>
+  <div class="row"><button class="btn" id="paMap">MAPA</button><button class="btn" id="paRep">VER REPLAY</button><button class="btn" id="paPed"></button><button class="btn" id="paSim"></button><button class="btn" id="paGfx"></button><button class="btn" id="paShd"></button><button class="btn" id="paSnd"></button><button class="btn" id="paEng">CORTAR MOTOR (TREINO)</button></div>
   <div class="keys" id="paKeys"></div>
 </div></div>
 
@@ -146,7 +161,7 @@ table.res{width:100%;border-collapse:collapse;margin:10px 0 2px;font-size:13px;}
   <div class="medal"><div class="dot" id="dbDot"></div><div><div id="dbMedal" style="font-weight:800;font-size:15px"></div><div id="dbMsg" style="font-size:13px;color:var(--dim);margin-top:2px"></div></div></div>
   <div id="dbPhoto"></div>
   <table class="res" id="dbTable"></table>
-  <div class="row"><button class="btn go" id="dbNext">PRÓXIMA</button><button class="btn" id="dbRetry">REPETIR</button><button class="btn" id="dbMenu">MENU</button></div>
+  <div class="row"><button class="btn go" id="dbNext">PRÓXIMA</button><button class="btn" id="dbRetry">REPETIR</button><button class="btn" id="dbRep">VER REPLAY</button><button class="btn" id="dbMenu">MENU</button></div>
 </div></div>
 
 <div id="sensorModal" class="ov sheet-wrap" style="z-index:90"><div class="sheet">
@@ -161,7 +176,7 @@ table.res{width:100%;border-collapse:collapse;margin:10px 0 2px;font-size:13px;}
    TERRA VERMELHA — piloto de fazenda no cerrado (Robinson R22)
    Núcleo: constantes da física, utilidades, ruído e estado global.
    ========================================================================= */
-const VERSION = "1.3";
+const VERSION = "1.4";
 
 // ---- Constantes físicas do R22 (as mesmas do Checkride Trainer) ----
 const KT = 0.514444, FT = 0.3048, MS2FPM = 196.85, G = 9.81, RHO = 1.225;
@@ -261,8 +276,9 @@ let camMode = 0;
 
 // ---- Progresso salvo no aparelho ----
 const SAVE_KEY = "terra_vermelha_v1";
-let save = { medals: {}, best: {}, stamps: {}, opt: { autoPedal: false, gfx: -1, sound: true, sim: false, shd: 1 } };
-try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); if (s) { save = Object.assign(save, s); save.opt = Object.assign({ autoPedal: false, gfx: -1, sound: true, sim: false }, s.opt || {}); } } catch (_) { }
+const OPT0 = { autoPedal: false, gfx: -1, sound: true, sim: false, shd: 1, rep: 1 };
+let save = { medals: {}, best: {}, stamps: {}, opt: Object.assign({}, OPT0) };
+try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); if (s) { save = Object.assign(save, s); save.opt = Object.assign({}, OPT0, s.opt || {}); } } catch (_) { }
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (_) { } }
 
 /* =========================================================================
@@ -456,6 +472,15 @@ function initInput() {
     const k = e.key.toLowerCase(); keys[k] = true;
     if (e.repeat) return;
     if (gameState === "briefing" && k === "enter") { startMission(); return; }
+    if (gameState === "replay") {      // replay: espaço toca/pausa, setas andam 2 s, C troca a câmera, Esc sai
+      if (k === " ") { repPlayPause(); e.preventDefault(); }
+      else if (k === "arrowleft") repSeek(REP.i - REP.HZ * 2);
+      else if (k === "arrowright") repSeek(REP.i + REP.HZ * 2);
+      else if (k === "c") repCamNext();
+      else if (k === "escape" || k === "p") repClose();
+      return;
+    }
+    if (gameState === "ended" && k === "r" && repReady()) { repOpen("debrief"); return; }
     if (gameState !== "flying") return;
     if (k === "c") $("bCam").onclick();
     if (k === "p" || k === "escape") togglePause();
@@ -1685,7 +1710,7 @@ function setWaterLevel(wl) { waterLevel = wl; waterMesh.position.y = wl; waterU.
 const CAM = { az: 0, el: 0.26, dist: 13, yaw: 0, look: { yaw: 0, pitch: 0 }, pos: null, attractT: 0, focus: null };
 const CAM_NAMES = ["PERSEGUIÇÃO", "CABINE", "ALTA"];
 function updateCamera(dt) {
-  if (gameState !== "flying" && gameState !== "ended" || !heli) {   // vitrine: gira devagar em volta da fazenda
+  if (gameState !== "flying" && gameState !== "ended" && gameState !== "replay" || !heli) {   // vitrine: gira devagar em volta da fazenda
     CAM.attractT += dt;
     const f = CAM.focus || { x: SITES.base.x, y: SITES.base.y, z: SITES.base.z, r: 260, h: 70 };
     const a = CAM.attractT * 0.045 + 2.2, px = f.x + Math.cos(a) * f.r, pz = f.z + Math.sin(a) * f.r;
@@ -1694,7 +1719,8 @@ function updateCamera(dt) {
     return;
   }
   const h = heli, sk = shake > 0.05 ? shake * 0.012 : 0;
-  CAM.yaw += wrapPi(h.yaw - CAM.yaw) * clamp(4.5 * dt, 0, 1);
+  // no replay a órbita fica presa ao mundo (não gira com o helicóptero): é o que deixa a câmera livre
+  if (!REP.on) CAM.yaw += wrapPi(h.yaw - CAM.yaw) * clamp(4.5 * dt, 0, 1);
   if (camMode === 1) {
     // cabine: olho do piloto (assento direito), girando junto com o helicóptero
     heliRoot.updateMatrixWorld(true);
@@ -3622,8 +3648,8 @@ function projectPt(x, y, z) {
 function drawHud(dt, st) {
   if (!hc) return;
   hc.setTransform(hudDpr, 0, 0, hudDpr, 0, 0); hc.clearRect(0, 0, HW, HH);
-  if (gameState !== "flying" && gameState !== "ended") return;
-  const h = heli, info = mission.hud ? mission.hud(M) : {}, marks = M.marks || [], small = HH < 420, S = small ? 0.86 : 1, sim = !!save.opt.sim;
+  if (gameState !== "flying" && gameState !== "ended" && gameState !== "replay") return;
+  const h = heli, info = mission && mission.hud ? mission.hud(M) : {}, marks = M.marks || [], small = HH < 420, S = small ? 0.86 : 1, sim = !!save.opt.sim;
   const cx = HW / 2;
 
   // ---- marcadores no mundo ----
@@ -3687,7 +3713,7 @@ function drawHud(dt, st) {
   if (info.load) txt(info.load, rx + 28, ly + 76 * S, 10.5, COL.amber, "right");
 
   // ---- fio de lã (derrapagem) e pedal ----
-  if (sim) drawGauges(st); else { const fy = HH - (small ? 30 : 40), b = clamp(h.beta || 0, -0.6, 0.6), touch = document.body.classList.contains("touch"), y = touch && !tiltEnabled && !save.opt.autoPedal ? fy - 62 : fy;
+  if (sim) drawGauges(st); else { const fy = HH - (small ? 30 : 40) - (REP.on ? 52 : 0), b = clamp(h.beta || 0, -0.6, 0.6), touch = document.body.classList.contains("touch"), y = touch && !tiltEnabled && !save.opt.autoPedal ? fy - 62 : fy;
     plate(cx - 46, y - 22, 92, 34, 10); hc.strokeStyle = "rgba(255,243,224,.3)"; hc.lineWidth = 1; hc.beginPath(); hc.moveTo(cx, y + 8); hc.lineTo(cx, y - 18); hc.stroke();
     hc.strokeStyle = Math.abs(b) > 0.16 ? COL.amber : COL.green; hc.lineWidth = 3; hc.lineCap = "round"; hc.beginPath(); hc.moveTo(cx, y + 8); hc.lineTo(cx - Math.sin(b) * 26 * 1.6, y + 8 - Math.cos(b) * 24); hc.stroke();
     hc.fillStyle = COL.ink; hc.fillRect(cx - 38 + (pedal + 1) / 2 * 76 - 2, y + 9, 4, 3);
@@ -3756,15 +3782,16 @@ const GA = {
 };
 function gaugeLayout() {
   const now = performance.now(), G = GAUGE.layout, act = !!(mission && mission.action);   // só as missões com botão de ação reservam o lugar dele
-  if (G && now - GAUGE.lt < 400 && G.HW === HW && G.HH === HH && G.act === act) return G;
+  if (G && now - GAUGE.lt < 400 && G.HW === HW && G.HH === HH && G.act === act && G.rep === REP.on) return G;
   GAUGE.lt = now;
-  const touch = document.body.classList.contains("touch"), gap = 6, extra = 10; let left, right, bottom = HH - 10, maxR = 54, ped = null, L;
+  // no replay a barra de controle fica embaixo: os relógios sobem e encolhem para não tapar o helicóptero
+  const touch = document.body.classList.contains("touch"), gap = 6, extra = 10; let left, right, bottom = HH - (REP.on ? 58 : 10), maxR = REP.on ? 34 : 54, ped = null, L;
   if (!touch) { const w = Math.min(HW * 0.5, 470); left = HW / 2 - w / 2; right = HW / 2 + w / 2; }
   else {
     const rc = id => { const e = document.getElementById(id); if (!e) return null; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? r : null; };
     const col = rc("colPad"), cyc = rc("cycPad"); ped = rc("pedPad");
     left = (col ? col.right : 96) + 8; right = (cyc ? cyc.left : HW - 180) - (act ? 114 : 8);
-    maxR = 50;
+    if (!REP.on) maxR = 50;
   }
   if (ped && ped.left - left > 110) {
     // toque sem giroscópio: a barra de pedais ocupa o centro, então os quatro vão em 2 × 2 no canto esquerdo
@@ -3776,7 +3803,7 @@ function gaugeLayout() {
     const gx = i => x + R + i * (2 * R + gap) + (i >= 2 ? extra : 0);
     L = { R, pos: [0, 1, 2, 3].map(i => [gx(i), y]), px: x - 7, py: y - R - 19, pw: w + 14, ph: 2 * R + 28, vsi: [gx(1) + R + (gap + extra) / 2, y], slip: [x + w / 2, y - R - 31] };
   }
-  L.HW = HW; L.HH = HH; L.act = act;
+  L.HW = HW; L.HH = HH; L.act = act; L.rep = REP.on;
   return GAUGE.layout = L;
 }
 function gaugeFace(kind, R) {
@@ -3886,7 +3913,7 @@ const sfx = (function () {
   function update(dt, st) {
     if (!started) return;
     master.gain.value = save.opt.sound ? 0.55 : 0;
-    const now = ac.currentTime, fly = gameState === "flying" && !paused && heli, r = heli ? heli.rpm / 104 : 0;
+    const now = ac.currentTime, fly = ((gameState === "flying" && !paused) || (gameState === "replay" && REP.play)) && heli, r = heli ? heli.rpm / 104 : 0;
     rotorGain.gain.setTargetAtTime(fly ? 0.20 * r : 0, now, 0.12); lfoGain.gain.setTargetAtTime(fly ? 0.15 * r : 0, now, 0.12); rotorLfo.frequency.setTargetAtTime(Math.max(1, 17.8 * r), now, 0.1);
     engGain.gain.setTargetAtTime(fly && engineOn ? 0.035 + 0.05 * clamp(heli.qEng / 1500, 0, 1) : 0, now, 0.15); engOsc.frequency.setTargetAtTime(78 * (heli ? heli.tacEng / 104 : 1), now, 0.1);
     windGain.gain.setTargetAtTime(fly && st ? clamp(Math.pow(st.ias / 90, 2) * 0.13, 0, 0.16) : 0, now, 0.2);
@@ -3920,6 +3947,128 @@ const sfx = (function () {
 })();
 
 /* =========================================================================
+   REPLAY — guarda os últimos 60 s de voo e toca de novo, com câmera livre e
+   câmera lenta. Grava o ESTADO do helicóptero (não refaz a física): o replay
+   sai igual ao voo, sem risco de desandar com o tempo.
+   ========================================================================= */
+const REP = {
+  HZ: 30, DT: 1 / 30, SECS: 60, S: 21,          // 30 amostras por segundo, 21 números cada
+  buf: null, cap: 0, start: 0, n: 0, acc: 0,    // anel: quando enche, o mais antigo sai
+  on: false, play: false, rate: 1, i: 0, endHit: false, from: null, hs: null, sv: null, uiT: 9
+};
+function repReset() { REP.start = 0; REP.n = 0; REP.acc = 0; }
+function repReady() { return REP.n >= REP.HZ * 2; }          // menos de 2 s não vale replay
+function repDur() { return Math.max(0, (REP.n - 1) / REP.HZ); }
+
+function repPush() {
+  const h = heli; if (!h) return;
+  if (!REP.buf) { REP.cap = REP.HZ * REP.SECS; REP.buf = new Float32Array(REP.cap * REP.S); }
+  let slot;
+  if (REP.n < REP.cap) { slot = (REP.start + REP.n) % REP.cap; REP.n++; }
+  else { slot = REP.start; REP.start = (REP.start + 1) % REP.cap; }
+  const A = REP.buf, o = slot * REP.S;
+  A[o] = h.x; A[o + 1] = h.y; A[o + 2] = h.z;
+  A[o + 3] = h.pitch; A[o + 4] = h.roll; A[o + 5] = h.yaw;
+  A[o + 6] = h.rpm; A[o + 7] = h.tacEng;
+  A[o + 8] = h.vx; A[o + 9] = h.vy; A[o + 10] = h.vz;
+  A[o + 11] = collective; A[o + 12] = h.qEng; A[o + 13] = h.mapHg; A[o + 14] = h.mapAmb || 0;
+  A[o + 15] = h.beta || 0; A[o + 16] = h.vrs || 0;
+  A[o + 17] = (h.onGround ? 1 : 0) | (h.crashed ? 2 : 0) | (engineOn ? 4 : 0) | (h.wideOpen ? 8 : 0);
+  A[o + 18] = cyclic; A[o + 19] = cyclicLat; A[o + 20] = pedal;   // os comandos do piloto também voltam na tela
+}
+function repRecord(dt) {
+  REP.acc += dt; let g = 0;
+  while (REP.acc >= REP.DT && g++ < 3) { repPush(); REP.acc -= REP.DT; }
+}
+// põe o helicóptero do replay no instante fi (em amostras), interpolando entre duas
+function repApply(fi) {
+  const A = REP.buf, S = REP.S, n = REP.n; if (!A || !n) return;
+  const i0 = clamp(Math.floor(fi), 0, n - 1), i1 = Math.min(i0 + 1, n - 1), t = clamp(fi - i0, 0, 1);
+  const a = ((REP.start + i0) % REP.cap) * S, b = ((REP.start + i1) % REP.cap) * S;
+  const L = k => A[a + k] + (A[b + k] - A[a + k]) * t;
+  const h = heli;
+  h.x = L(0); h.y = L(1); h.z = L(2);
+  h.pitch = L(3); h.roll = L(4);
+  h.yaw = A[a + 5] + wrapPi(A[b + 5] - A[a + 5]) * t;          // proa interpolada pelo caminho curto
+  h.rpm = L(6); h.tacEng = L(7);
+  h.vx = L(8); h.vy = L(9); h.vz = L(10);
+  collective = L(11); h.qEng = L(12); h.mapHg = L(13); h.mapAmb = L(14); h.beta = L(15); h.vrs = L(16);
+  cyclic = L(18); cyclicLat = L(19); pedal = L(20);
+  const fl = A[a + 17] | 0;
+  h.onGround = !!(fl & 1); h.crashed = !!(fl & 2); engineOn = !!(fl & 4); h.wideOpen = !!(fl & 8);
+  h.ter = surfaceH(h.x, h.z, h.y); h.massK = 1; h.sigma = 1;
+}
+
+function repOpen(from) {
+  if (REP.on || !repReady()) return false;
+  REP.from = from || "debrief";
+  REP.sv = { heli, collective, cyclic, cyclicLat, pedal, engineOn, paused, gameState, camMode, shake, az: CAM.az, el: CAM.el, dist: CAM.dist, yaw: CAM.yaw, look: { yaw: CAM.look.yaw, pitch: CAM.look.pitch } };
+  REP.hs = REP.hs || newHeli({});
+  REP.on = true; REP.play = true; REP.rate = 1; REP.i = 0; REP.endHit = false; REP.uiT = 9;
+  heli = REP.hs; heli.done = true; paused = false; shake = 0; gameState = "replay";
+  repApply(0);
+  camMode = 0; CAM.az = 0; CAM.el = 0.26; CAM.dist = 17; CAM.yaw = heli.yaw; CAM.look.yaw = 0; CAM.look.pitch = 0;
+  TOASTS.length = 0; show(null); $("bAct").style.display = "none";
+  document.body.classList.remove("fly"); document.body.classList.add("rep"); showMap = false;
+  toast("Replay dos últimos " + fmt(repDur()) + " s — arraste para girar a câmera", "ok", 4);
+  repUi(true);
+  return true;
+}
+function repClose() {
+  if (!REP.on) return;
+  const s = REP.sv; REP.on = false; REP.play = false;
+  document.body.classList.remove("rep");
+  heli = s.heli; collective = s.collective; cyclic = s.cyclic; cyclicLat = s.cyclicLat; pedal = s.pedal; engineOn = s.engineOn; camMode = s.camMode; shake = 0;
+  CAM.az = s.az; CAM.el = s.el; CAM.dist = s.dist; CAM.yaw = s.yaw; CAM.look.yaw = s.look.yaw; CAM.look.pitch = s.look.pitch;
+  gameState = s.gameState; paused = s.paused; TOASTS.length = 0;
+  if (REP.from === "pause") { document.body.classList.add("fly"); $("bAct").style.display = curAction ? "flex" : "none"; show("pause"); }
+  else show("debrief");
+}
+function repStep(dt) {
+  if (REP.play) {
+    REP.i += dt * REP.HZ * REP.rate;
+    if (REP.i >= REP.n - 1) { REP.i = REP.n - 1; REP.play = false; REP.endHit = true; repUi(true); }
+  }
+  repApply(REP.i);
+  const sdt = REP.play ? dt * REP.rate : 0;
+  if (sdt > 0) { systemsUpdate(sdt); updateProps(sdt); driftClouds(sdt); updateParticles(sdt); }
+  updateHeliModel(sdt);
+  REP.uiT += dt; if (REP.uiT > 0.1) { REP.uiT = 0; repUi(false); } else repUi(false, true);
+}
+function repSeek(fi) {
+  REP.i = clamp(fi, 0, REP.n - 1); REP.endHit = REP.i >= REP.n - 1;
+  if (REP.endHit) REP.play = false;
+  repApply(REP.i); repUi(true);
+}
+function repPlayPause() {
+  if (REP.endHit && !REP.play) { REP.i = 0; REP.endHit = false; REP.play = true; }
+  else REP.play = !REP.play;
+  repUi(true);
+}
+function repSpeed() { REP.rate = REP.rate === 1 ? 0.5 : REP.rate === 0.5 ? 0.25 : 1; repUi(true); }
+function repCamNext() { camMode = (camMode + 1) % 3; CAM.look.yaw = 0; CAM.look.pitch = 0; toast("Câmera: " + CAM_NAMES[camMode], "ok", 1.5); }
+function repUi(labels, barOnly) {
+  const n = Math.max(1, REP.n - 1);
+  $("repFill").style.width = (REP.i / n * 100).toFixed(1) + "%";
+  if (barOnly) return;
+  $("repInfo").textContent = fmt(REP.i / REP.HZ, 1) + " / " + fmt(repDur(), 1) + " s";
+  if (!labels) return;
+  $("repPlay").textContent = REP.endHit && !REP.play ? "DE NOVO" : REP.play ? "PAUSA" : "TOCAR";
+  $("repSpd").textContent = REP.rate === 1 ? "1×" : REP.rate === 0.5 ? "½×" : "¼×";
+}
+function repBind() {
+  $("repPlay").onclick = repPlayPause;
+  $("repBack").onclick = () => repSeek(REP.i - REP.HZ * 5);
+  $("repSpd").onclick = repSpeed;
+  $("repCam").onclick = repCamNext;
+  $("repExit").onclick = repClose;
+  // tocar/arrastar na barra procura o instante
+  const bar = $("repBar"), seek = e => { const r = bar.getBoundingClientRect(); repSeek((e.clientX - r.left) / Math.max(1, r.width) * (REP.n - 1)); };
+  bar.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); try { bar.setPointerCapture(e.pointerId); } catch (_) { } REP.play = false; seek(e); });
+  bar.addEventListener("pointermove", e => { if (e.buttons || e.pointerType === "touch") { e.preventDefault(); e.stopPropagation(); seek(e); } });
+}
+
+/* =========================================================================
    PRINCIPAL — menu, briefing, início/fim de missão, laço do jogo e arranque.
    ========================================================================= */
 let curIdx = 0, curAction = null, lowFpsT = 0, fpsAcc = 0, fpsN = 0, autoLowered = false;
@@ -3944,8 +4093,10 @@ function refreshOpts() {
   $("oTilt").classList.toggle("on", !!tiltEnabled); $("oTilt").textContent = tiltEnabled ? "Giroscópio ligado" : "Ligar giroscópio";
   $("oPed").textContent = $("paPed").textContent = save.opt.autoPedal ? "Pedais: automáticos" : "Pedais: manuais"; $("oPed").classList.toggle("on", !save.opt.autoPedal);
   $("oGfx").textContent = $("paGfx").textContent = "Gráfico: " + q; $("oSnd").textContent = $("paSnd").textContent = save.opt.sound ? "Som: ligado" : "Som: desligado";
-  const sOn = save.opt.shd !== 0;
+  const sOn = save.opt.shd !== 0, rOn = save.opt.rep !== 0;
   $("oShd").textContent = $("paShd").textContent = sOn ? "Sombras: ligadas" : "Sombras: desligadas"; $("oShd").classList.toggle("on", sOn); $("paShd").classList.toggle("on", sOn);
+  $("oRep").textContent = rOn ? "Replay: automático" : "Replay: só no botão"; $("oRep").classList.toggle("on", rOn);
+  $("paRep").style.display = repReady() ? "" : "none";
   $("oSim").textContent = $("paSim").textContent = save.opt.sim ? "Painel: simulador" : "Painel: simples"; $("oSim").classList.toggle("on", !!save.opt.sim); $("paSim").classList.toggle("on", !!save.opt.sim);
   $("oStamps").textContent = "Passaporte de pousos: " + Object.keys(save.stamps).length + "/" + STAMP_KEYS.length;
   $("paKeys").innerHTML = document.body.classList.contains("touch") ? "Coletivo na esquerda · incline o celular para o cíclico (botão GIRO) · barra de pedais na direita · CENTRO zera o giroscópio na posição em que o celular estiver."
@@ -3973,7 +4124,7 @@ function openBriefing(i) {
 function startMission() {
   const D = MISSIONS[curIdx]; mission = D;
   if (M && M.props) M.props.forEach(o => scene.remove(o));
-  systemsReset(); TOASTS.length = 0;
+  systemsReset(); TOASTS.length = 0; repReset();
   engineOn = true; paused = false; cyclic = 0; cyclicLat = 0; pedal = 0; collective = 0.28; tSim = 0; shake = 0; endInfo = null; showMap = false; curAction = null;
   applyAmbience(D);
   env = newEnv({ windBase: (D.wind.kt || 0) * KT, gustSigma: (D.wind.gust || 0) * KT, fromDeg: D.wind.from, hotK: D.hotK || 1 });
@@ -4028,7 +4179,9 @@ function showDebrief() {
   $("dbPhoto").innerHTML = res.photo ? '<div class="photo"><img src="' + res.photo + '" alt="foto da onça"></div>' : "";
   $("dbTable").innerHTML = res.rows.map(r => "<tr><td>" + r[0] + "</td><td>" + r[1] + "</td></tr>").join("");
   $("dbNext").style.display = endInfo.ok && curIdx < MISSIONS.length - 1 ? "" : "none";
+  $("dbRep").style.display = repReady() ? "" : "none";
   show("debrief"); buildMenu();
+  if (save.opt.rep !== 0) repOpen("debrief");          // replay sozinho depois do pouso ou da pancada
 }
 function toMenu() {
   if (M && M.props) { M.props.forEach(o => scene.remove(o)); M.props = null; }
@@ -4051,6 +4204,14 @@ function takePhoto(x, y, z) {
 
 let lastT = 0, physAcc = 0;
 function frame(dt) {
+  if (gameState === "replay") {                       // tocando o replay: nada de física nem de missão
+    tSim += dt; repStep(dt);
+    const rst = stateVals();
+    setBeacons(M ? M.marks : null);
+    if (window.__fast) return;
+    renderScene(dt); drawHud(dt, rst); sfx.update(dt, rst);
+    return;
+  }
   const flying = gameState === "flying" && !paused && heli;
   if (!paused) tSim += dt;
   let st = null;
@@ -4058,7 +4219,7 @@ function frame(dt) {
     keyControls(dt); if (tiltEnabled) applyTiltFrame(dt); syncPads();
     physAcc += dt; const hs = 1 / 240; let guard = 0;
     while (physAcc >= hs && guard++ < 24) { if (!heli.crashed) physStep(hs); physAcc -= hs; }
-    st = stateVals();
+    st = stateVals(); repRecord(dt);
     if (!heli.done) {
       M.t += dt; mission.update(M, dt, st);
       if (Math.max(Math.abs(heli.x), Math.abs(heli.z)) > 5400) missionEnd(false, "Você saiu da área de voo.");
@@ -4101,6 +4262,8 @@ function boot() {
       const ped = () => { save.opt.autoPedal = !save.opt.autoPedal; persist(); pedal = 0; refreshOpts(); syncPads(); }; $("oPed").onclick = ped; $("paPed").onclick = ped;
       const gfx = () => { cycleQuality(); refreshOpts(); }; $("oGfx").onclick = gfx; $("paGfx").onclick = gfx;
       const shd = () => { toggleShadows(); refreshOpts(); }; $("oShd").onclick = shd; $("paShd").onclick = shd;
+      $("oRep").onclick = () => { save.opt.rep = save.opt.rep === 0 ? 1 : 0; persist(); refreshOpts(); };
+      $("paRep").onclick = () => repOpen("pause"); $("dbRep").onclick = () => repOpen("debrief"); repBind();
       const sim = () => { save.opt.sim = !save.opt.sim; persist(); refreshOpts(); }; $("oSim").onclick = sim; $("paSim").onclick = sim;
       const snd = () => { save.opt.sound = !save.opt.sound; persist(); sfx.ensure(); refreshOpts(); }; $("oSnd").onclick = snd; $("paSnd").onclick = snd;
       $("brBack").onclick = toMenu; $("brGo").onclick = startMission;
@@ -4116,6 +4279,7 @@ function boot() {
 // ganchos de teste (não afetam o jogo)
 window.__tv = {
   frame, go(i) { curIdx = i; startMission(); }, size(w, h) { resizeGfx(w, h); },
+  rep: REP, repOpen, repClose, repSeek, repPlayPause,
   snap(q) { const c = document.createElement("canvas"), s = renderer.domElement; c.width = s.width; c.height = s.height; const x = c.getContext("2d"); frame(1 / 60); x.drawImage(s, 0, 0); x.drawImage(hudCv, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", q || 0.8); }
 };
 (function loadThree(urls) {
