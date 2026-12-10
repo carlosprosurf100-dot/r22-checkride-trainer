@@ -188,7 +188,7 @@ table.res{width:100%;border-collapse:collapse;margin:10px 0 2px;font-size:13px;}
    TERRA VERMELHA — piloto de fazenda no cerrado (Robinson R22)
    Núcleo: constantes da física, utilidades, ruído e estado global.
    ========================================================================= */
-const VERSION = "1.5";
+const VERSION = "1.6";
 
 // ---- Constantes físicas do R22 (as mesmas do Checkride Trainer) ----
 const KT = 0.514444, FT = 0.3048, MS2FPM = 196.85, G = 9.81, RHO = 1.225;
@@ -2065,6 +2065,11 @@ function buildHeli() {
   HELI.rope = new THREE.Line(rg, new THREE.LineBasicMaterial({ color: 0x2b2118 })); HELI.rope.frustumCulled = false; HELI.rope.visible = false; scene.add(HELI.rope);
   const mk = fn => { const b = new GB(); fn(b); const m = b.mesh(MAT.flat2); m.visible = false; scene.add(m); return m; };
   HELI.loads = {
+    // fardo de pinheiros de Natal (73_natal.js): oito árvores deitadas em duas camadas, cintas vermelhas, cabo em quatro pernas — 3,2 x 1,6 x 1 m
+    pinho: mk(b => { const G = [0x2f5a2c, 0x3a6a34, 0x2a4f28, 0x44753a];
+      for (let l = 0; l < 2; l++) for (let k = 0; k < 4; k++) { const z = -0.6 + k * 0.4, y = -0.25 + l * 0.5, d = (k + l) % 2 ? 1 : -1; b.add(new THREE.ConeGeometry(0.27, 3.1, 6), G[(k + l) % 4], trs(0, y, z, 0, 1, 1, 1, 0, d * Math.PI / 2)); b.box(-d * 1.62, y - 0.06, z, 0.22, 0.12, 0.12, 0x6b4a22); }
+      for (const x of [-0.9, 0.9]) { b.box(x, 0.47, 0, 0.12, 0.05, 1.66, 0xc23b2b); for (const sd of [-1, 1]) b.box(x, -0.5, sd * 0.83, 0.12, 1.0, 0.05, 0xc23b2b); }
+      for (const [x, z] of [[-1.0, -0.7], [1.0, -0.7], [-1.0, 0.7], [1.0, 0.7]]) beam(b, [x, 0.5, z], [0, 1.0, 0], 0.03, 0x2b2118); }),
     crate: mk(b => { b.box(0, -0.45, 0, 0.9, 0.9, 0.9, 0xb9853d); b.box(0, -0.47, 0, 0.94, 0.08, 0.94, 0x6b4a22); b.box(0, 0.37, 0, 0.94, 0.08, 0.94, 0x6b4a22); beam(b, [0.4, 0.45, 0.4], [0, 1.0, 0], 0.03, 0x2b2118); beam(b, [-0.4, 0.45, -0.4], [0, 1.0, 0], 0.03, 0x2b2118); beam(b, [-0.4, 0.45, 0.4], [0, 1.0, 0], 0.03, 0x2b2118); beam(b, [0.4, 0.45, -0.4], [0, 1.0, 0], 0.03, 0x2b2118); }),
     gen: mk(b => { b.box(0, -0.4, 0, 1.3, 0.75, 0.8, 0xd0b021); b.box(0.2, 0.35, 0, 0.5, 0.3, 0.5, 0x2a2c30); b.cyl(-0.4, 0.35, 0, 0.1, 0.1, 0.4, 6, 0x555555); beam(b, [0.6, 0.35, 0.35], [0, 1.0, 0], 0.03, 0x2b2118); beam(b, [-0.6, 0.35, -0.35], [0, 1.0, 0], 0.03, 0x2b2118); beam(b, [-0.6, 0.35, 0.35], [0, 1.0, 0], 0.03, 0x2b2118); beam(b, [0.6, 0.35, -0.35], [0, 1.0, 0], 0.03, 0x2b2118); }),
     bucket: mk(b => { b.add(new THREE.CylinderGeometry(0.62, 0.42, 0.95, 9, 1, true), 0xe2572b, trs(0, -0.15, 0)); b.add(new THREE.CircleGeometry(0.42, 9), 0xa13a1c, trs(0, -0.62, 0, 0, 1, 1, 1, Math.PI / 2)); for (let i = 0; i < 3; i++) { const a = i * 2.094; beam(b, [Math.cos(a) * 0.6, 0.32, Math.sin(a) * 0.6], [0, 1.1, 0], 0.025, 0x2b2118); } }),
@@ -3025,7 +3030,7 @@ function rainUpdate(dt) {
 }
 function systemsSetup() { herdSetup(); fireSetup(); peopleSetup(); lifeSetup(); rainSetup(); citySetup(); }
 function systemsUpdate(dt) { herdUpdate(dt); slingUpdate(dt); fireUpdate(dt); peopleUpdate(dt); lifeUpdate(dt); washUpdate(dt); rainUpdate(dt); cityUpdate(dt); }
-function systemsReset() { cityReset(); slingOff(); fireOff(); peopleSet([]); rainSet(false); herdInit(0, 0, 0, 0); if (LIFE.truck) { LIFE.truck.userData.parked = false; LIFE.truck.visible = true; } if (LIFE.jag) LIFE.jag.visible = false; }
+function systemsReset() { natalClear(); cityReset(); slingOff(); fireOff(); peopleSet([]); rainSet(false); herdInit(0, 0, 0, 0); if (LIFE.truck) { LIFE.truck.userData.parked = false; LIFE.truck.visible = true; } if (LIFE.jag) LIFE.jag.visible = false; }
 
 /* =========================================================================
    MISSÕES — nove trabalhos de um piloto de fazenda. Rota sempre livre: o jogo diz o que fazer,
@@ -3493,6 +3498,115 @@ const CITY_MISSIONS = [
 ];
 MISSIONS.splice(MISSIONS.length - 1, 0, ...CITY_MISSIONS);
 STAMP_KEYS.push("heliporto", "praca", "estadio", "hospital", "torre");
+
+/* =========================================================================
+   TRABALHO 9 — PINHEIROS DE NATAL (pedido do Carlos em 10/12/2026)
+   Dezembro: o pinhal da fazenda está sendo colhido. Os pinheiros cortados foram amarrados em fardos
+   (8 árvores deitadas, 3,2 x 1,6 x 1 m) e esperam numa clareira na borda sul do pinhal. Uma carreta
+   está parada na estrada da fazenda, a uns 540 m. Seis fardos, um de cada vez, no cabo de 9 m, assentados
+   dentro da carroceria — no piso ou em cima de outro fardo. Depois, pouso no heliponto da sede.
+   O pinhal e a carreta fazem parte do mapa (aparecem em todos os voos); os fardos só nesta missão.
+   Projeto: docs/2026-12-10-pinheiros-de-natal-design.md
+   ========================================================================= */
+const NATAL = { pinhal: { x: 160, z: 1855, w: 200, d: 130 }, truck: null, bedH: 1.35, bedL: 12, bedW: 2.6, bedY: 0, picks: [], gold: 900, silver: 1200 };   // medalhas: o piloto automático de teste, cauteloso, faz em 18:17
+// carroceria: (u ao longo da carreta, v de lado), em metros a partir do meio do piso → [x, z] do mundo; e o contrário
+function natalBed(u, v) { const t = NATAL.truck, c = Math.cos(t.yaw), s = Math.sin(t.yaw); return [t.x + c * u - s * v, t.z + s * u + c * v]; }
+function natalLocal(x, z) { const t = NATAL.truck, c = Math.cos(t.yaw), s = Math.sin(t.yaw), dx = x - t.x, dz = z - t.z; return [dx * c + dz * s, -dx * s + dz * c]; }
+
+function buildPinhal() {
+  const P = NATAL.pinhal, g = new GB(), rng = mkRng(2512);
+  // ---- o pinhal: fileiras de pinheiros de 2 a 3 m; a copa inteira é um sólido (voar baixo por cima dá batida)
+  const G = [0x2c5a2a, 0x356b33, 0x2a4c27, 0x3f7537, 0x31602e];
+  for (let x = P.x - P.w / 2 + 3; x < P.x + P.w / 2; x += 6.5) for (let z = P.z - P.d / 2 + 3; z < P.z + P.d / 2; z += 6) {
+    const px = x + (rng() - 0.5) * 1.6, pz = z + (rng() - 0.5) * 1.6, y = terrainRaw(px, pz), h = 2.1 + rng() * 1.1, r = h * 0.36;
+    if (z < P.z - P.d / 2 + 15 && rng() < 0.55) { g.cyl(px, y - 0.05, pz, 0.14, 0.12, 0.35, 5, 0x8a6a42); continue; }   // primeira fileira: muitos já cortados (toco)
+    g.add(new THREE.ConeGeometry(r, h, 7), G[(rng() * G.length) | 0], trs(px, y + 0.25 + h / 2, pz, rng() * 3));
+    g.cyl(px, y - 0.05, pz, 0.1, 0.09, 0.35, 5, 0x6b4a2e);
+  }
+  const gy = terrainRaw(P.x, P.z); addSolid({ x: P.x, z: P.z, hw: P.w / 2, hd: P.d / 2, rot: 0, top: gy + 3.0, name: "o pinhal" });
+  // ---- clareira: os nove fardos cortados ficam enfileirados aqui, de frente para a carreta
+  const zc = P.z - P.d / 2 - 13; NATAL.picks = []; for (let k = 0; k < 9; k++) NATAL.picks.push([P.x - 60 + k * 15, zc]);
+  // ---- a carreta: parada ao lado da estrada da fazenda, 8 m a leste dela, de frente para a sede
+  const R = ROADS.farm, a = alongLine(R, 262), yaw = Math.atan2(a.tz, a.tx), cx = a.x + a.tz * 8, cz = a.z - a.tx * 8, ty = terrainRaw(cx, cz);
+  NATAL.truck = { x: cx, z: cz, yaw }; NATAL.bedY = ty + NATAL.bedH;
+  const at = (u, v) => natalBed(u, v), L = NATAL.bedL, W = NATAL.bedW, H = NATAL.bedH, WOOD = 0x9c7246, DARK = 0x2a2c30, RED = 0xb8342a;
+  const box = (u, v, y, l, h, w, col, solid) => { const q = at(u, v); B(g, q[0], ty + y, q[1], l, h, w, col, yaw, solid); };
+  box(-1.4, 0, 0.62, L + 6.4, 0.32, 2.1, DARK);                                         // chassi
+  box(0, 0, H - 0.14, L, 0.14, W, WOOD, "a carreta");                                   // piso da carroceria
+  for (const sd of [-1, 1]) { box(0, sd * (W / 2 - 0.05), H, L, 0.6, 0.1, WOOD, "a carreta"); for (let u = -L / 2 + 1; u < L / 2; u += 2) box(u, sd * (W / 2 + 0.02), H, 0.12, 0.62, 0.12, 0x6b4a2e); }   // guardas laterais e fueiros
+  box(-L / 2 + 0.05, 0, H, 0.1, 1.15, W, WOOD, "a carreta"); box(L / 2 - 0.05, 0, H, 0.1, 0.6, W, WOOD, "a carreta");   // cabeceira e porteira
+  box(-L / 2 - 1.75, 0, 0.75, 2.9, 2.3, 2.45, RED, "a carreta"); box(-L / 2 - 2.95, 0, 1.75, 0.08, 0.9, 2.2, 0x2a3f55); box(-L / 2 - 1.75, 0, 3.05, 2.9, 0.12, 2.45, 0xe8e4da);   // cabine, para-brisa, teto
+  for (const u of [-L / 2 - 2.2, -1.5, 3.5, 4.9]) for (const sd of [-1, 1]) box(u, sd * 1.05, 0, 1.0, 1.0, 0.38, 0x1d1e21);      // rodas
+  const m = g.mesh(MAT.flat); m.receiveShadow = true; scene.add(m); NATAL.mesh = m;
+}
+// sólidos que só valem durante uma missão (os fardos assentados na carreta) saem quando ela acaba
+function natalClear() { for (let i = SOLIDS.length - 1; i >= 0; i--) if (SOLIDS[i].tmp) SOLIDS.splice(i, 1); }
+// equipe de chão: duas pessoas de colete laranja na clareira
+function natalCrew(M) {
+  const g = new GB(); for (const [dx, dz] of [[-6, -5], [7, -4]]) { const x = NATAL.pinhal.x + dx, z = NATAL.picks[0][1] + dz, y = terrainRaw(x, z);
+    g.box(x - 0.1, y, z, 0.13, 0.8, 0.14, 0x3a4a6a); g.box(x + 0.1, y, z, 0.13, 0.8, 0.14, 0x3a4a6a); g.box(x, y + 0.8, z, 0.42, 0.62, 0.26, 0xf07a22); g.ico(x, y + 1.6, z, 0.14, 0.15, 0.14, 0xd9a078, 1); g.box(x, y + 1.72, z, 0.3, 0.1, 0.3, 0xffd34a); }
+  const m = g.mesh(MAT.flat); scene.add(m); M.props.push(m);
+}
+function natalNext(M, msg) {
+  M.cur++;
+  if (M.picks.length - M.cur < 6 - M.n) { slingOff(); missionEnd(false, "Acabaram os fardos cortados: " + M.lost + " perdidos, só " + M.n + " na carreta."); return; }
+  const q = M.picks[M.cur]; if (M.wait[M.cur]) M.wait[M.cur].visible = false;
+  slingPlace("pinho", q[0], q[1], 9, 90); HELI.loads.pinho.rotation.set(0, -NATAL.truck.yaw, 0); M.state = "hook"; M.hk = 0; M.rl = 0;
+  toast(msg, M.lost && msg.indexOf("perdido") >= 0 ? "bad" : "ok", 4);
+}
+function natalDeliver(M) {
+  const m = HELI.loads.pinho.clone(); m.visible = true; m.position.set(SL.x, SL.y, SL.z); m.rotation.set(0, -NATAL.truck.yaw, 0); scene.add(m); M.props.push(m);
+  addSolid({ x: SL.x, z: SL.z, hw: 1.6, hd: 0.8, rot: NATAL.truck.yaw, top: SL.y + SL.half, name: "um fardo de pinheiros", tmp: true });   // o próximo fardo pode apoiar neste
+  SL.attached = false; M.n++; sfx.chime();
+  if (M.n >= 6) { slingOff(); M.state = "land"; toast("Carreta carregada! Pouse no heliponto da sede.", "ok", 5); return; }
+  natalNext(M, "Fardo " + M.n + " de 6 na carreta. Engate o próximo na clareira.");
+}
+
+const NATAL_MISSION = {
+  id: "natal", name: "Pinheiros de Natal", tag: "Carga externa de precisão", tod: "golden", wind: { kt: 5, from: 70, gust: 1 }, hotK: 0.96, herd: [20, 640, 1730, 70],
+  blurb: "Dezembro: o pinhal da fazenda virou árvore de Natal. Seis fardos de pinheiros cortados na clareira, e a carreta esperando na estrada.",
+  desc: "A equipe cortou os pinheiros e amarrou em fardos de oito árvores. Engate um de cada vez, leve até a carreta parada na estrada da fazenda e assente o fardo dentro da carroceria — no piso ou em cima de outro fardo. Fardo no chão não conta. Depois de seis, pouse no heliponto da sede. Fim de tarde quente: o R22 sobe devagar com 90 kg no cabo.",
+  goals: ["Engatar: pairar sobre o fardo a 15–35 pés por 2,5 s", "Assentar seis fardos dentro da carroceria, parados por 1 s", "Pousar no heliponto da sede"],
+  tips: ["Chegue alto e devagar e pare o balanço antes de descer sobre a carreta.", "A carroceria tem 2,6 m de largura: o fardo deitado cabe com meio metro de folga de cada lado.", "Pancada acima de 4 m/s quebra os galhos e o fardo é perdido. Ouro pede toque de até 2 m/s e nenhum fardo perdido."],
+  focus: () => ({ x: (NATAL.pinhal.x + NATAL.truck.x) / 2, y: 15, z: (NATAL.pinhal.z + NATAL.truck.z) / 2, r: 430, h: 150 }),
+  setup(M) {
+    natalClear(); M.picks = NATAL.picks.map(q => q.slice()); M.cur = 0; M.n = 0; M.lost = 0; M.maxImp = 0; M.state = "hook"; M.props = []; M.wait = [];
+    slingPlace("pinho", M.picks[0][0], M.picks[0][1], 9, 90); HELI.loads.pinho.rotation.set(0, -NATAL.truck.yaw, 0);
+    for (let i = 1; i < M.picks.length; i++) { const q = M.picks[i], m = HELI.loads.pinho.clone(); m.visible = true; m.position.set(q[0], terrainRaw(q[0], q[1]) + 0.5, q[1]); m.rotation.set(0, -NATAL.truck.yaw, 0); scene.add(m); M.props.push(m); M.wait[i] = m; }
+    natalCrew(M);
+  },
+  action(M) { return SL.attached ? { label: "SOLTAR FARDO", fire() { SL.attached = false; toast("Fardo solto.", "warn", 2); } } : null; },
+  update(M, dt, st) {
+    if (M.state === "land") { if (landedAt(SITES.base.x, SITES.base.z, 9, SITES.base.y)) missionEnd(true, "Seis fardos na carreta, " + (M.lost ? M.lost + (M.lost > 1 ? " perdidos" : " perdido") + " no caminho." : "nenhum galho quebrado.")); return; }
+    if (!SL.on) return;
+    const imp = SL.impact; SL.impact = 0;
+    if (imp > 4 || (SL.grounded && isWater(SL.x, SL.z))) { slingOff(); M.lost++; sfx.beep(220, 0.25, 0.3); natalNext(M, imp > 4 ? "Pancada de " + fmt(imp, 1) + " m/s: galhos quebrados, fardo perdido. A equipe solta o próximo." : "O fardo caiu na água e foi perdido. A equipe solta o próximo."); return; }
+    if (imp > 0) M.maxImp = Math.max(M.maxImp, imp);
+    if (M.state === "hook") {
+      const ok = !SL.attached && hoverAt(SL.x, SL.z, 4.5, SL.y - SL.half, 3.5, 11, 5);
+      if (hold(M, "hk", ok, dt, 2.5, "ENGATANDO")) { SL.attached = true; M.hk = 0; M.state = "carry"; sfx.chime(); toast(M.n ? "Engatado. Mais um para a carreta." : "Engatado! Suba devagar até o cabo esticar.", "ok", 3); }
+    } else if (M.state === "carry") {
+      if (!SL.attached) { M.state = "hook"; M.rl = 0; toast("O fardo ficou fora da carroceria. Engate de novo onde ele está.", "warn", 4); return; }
+      const [u, v] = natalLocal(SL.x, SL.z), ok = SL.grounded && Math.abs(u) <= NATAL.bedL / 2 - 1.1 && Math.abs(v) <= 0.9 && SL.y - SL.half >= NATAL.bedY - 0.3 && Math.hypot(SL.vx, SL.vz) < 1.2;
+      if (hold(M, "rl", ok, dt, 1.0, "ASSENTANDO")) natalDeliver(M);
+    }
+  },
+  hud(M) {
+    const L = M.state === "land" ? "Pouse no heliponto da sede" : M.state === "hook" ? "Engate o fardo " + (M.n + 1) + " de 6" : "Leve o fardo até a carreta";
+    const S = M.state === "land" ? "Fazenda Santa Fé" : M.state === "hook" ? "Na clareira do pinhal: paire a 15–35 pés" : "Assente dentro da carroceria e segure 1 s";
+    return { obj: L, sub: S, prog: [M.n, 6], timer: M.t, load: SL.attached && SL.taut && !SL.grounded ? fmt(SL.mass) + " kg no cabo" : null };
+  },
+  markers(M) {
+    if (M.state === "hook") return [mark(SL.x, SL.z, "Fardo", { r: 5, color: 0xffc14a })];
+    if (M.state === "carry") { const b = natalBed(0, 0); return [{ x: b[0], y: NATAL.bedY, z: b[1], label: "Carreta", r: 6 }]; }
+    return [mark(SITES.base.x, SITES.base.z, "Heliponto", { r: 9 })];
+  },
+  result(M) {
+    return { medal: M.lost === 0 && M.maxImp <= 2 && M.t <= NATAL.gold ? 3 : M.t <= NATAL.silver ? 2 : 1,
+      rows: [["Fardos na carreta", M.n + " de 6"], ["Fardos perdidos", String(M.lost)], ["Tempo", fmtT(M.t)], ["Toque mais forte", fmt(M.maxImp, 1) + " m/s"], ["Ouro", fmtT(NATAL.gold) + ", nenhum perdido e toque até 2 m/s"], ["Prata", fmtT(NATAL.silver)]] };
+  }
+};
+MISSIONS.splice(MISSIONS.findIndex(m => m.id === "noite") + 1, 0, NATAL_MISSION);
 
 /* =========================================================================
    AUTORROTAÇÃO — três aulas na pista da fazenda (com instrutor, nota e repetição na hora) e
@@ -4428,7 +4542,7 @@ function boot() {
   setTimeout(() => {
     try {
       buildWorld(phone ? 32 : 24, phone ? 0.62 : 1);
-      initGfx(); buildHeli(); buildProps(); systemsSetup(); fixShadowNormals(); initHud(); initInput();
+      initGfx(); buildHeli(); buildProps(); buildPinhal(); systemsSetup(); fixShadowNormals(); initHud(); initInput();
       env = newEnv({ windBase: 2 * KT, fromDeg: 100 });
       heli = newHeli({ x: SITES.base.x, z: SITES.base.z, y: SITES.base.y + CG_GROUND, ter: SITES.base.y, rpm: 0 }); heli.done = true;
       M = { t: 0, marks: [] };
