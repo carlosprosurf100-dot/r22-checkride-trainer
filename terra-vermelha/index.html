@@ -136,7 +136,7 @@ table.res{width:100%;border-collapse:collapse;margin:10px 0 2px;font-size:13px;}
   <div>
     <div id="cards" class="cards"></div>
     <div class="opts">
-      <button class="chip" id="oTilt">Giroscópio</button><button class="chip" id="oPed"></button><button class="chip" id="oSim"></button><button class="chip" id="oGfx"></button><button class="chip" id="oShd"></button><button class="chip" id="oRep"></button><button class="chip" id="oSnd"></button>
+      <button class="chip" id="oTilt">Giroscópio</button><button class="chip" id="oPad"></button><button class="chip" id="oSens" style="display:none"></button><button class="chip" id="oPed"></button><button class="chip" id="oSim"></button><button class="chip" id="oGfx"></button><button class="chip" id="oShd"></button><button class="chip" id="oRep"></button><button class="chip" id="oSnd"></button>
       <span class="st" id="oStamps"></span>
     </div>
   </div>
@@ -149,10 +149,22 @@ table.res{width:100%;border-collapse:collapse;margin:10px 0 2px;font-size:13px;}
   <div class="row"><button class="btn" id="brBack">VOLTAR</button><button class="btn go" id="brGo">DECOLAR</button></div>
 </div></div>
 
+<div id="padWiz" style="position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;background:rgba(14,7,3,.88);">
+  <div style="width:min(540px,92vw);background:rgba(30,17,10,.97);border:1px solid var(--line);border-radius:16px;padding:18px 18px 14px;text-align:center;">
+    <div style="font-size:11px;letter-spacing:.14em;color:var(--gold);font-weight:800;">CONFIGURAR JOYSTICK · <span id="pwN"></span></div>
+    <div id="pwDev" style="font-size:11px;color:var(--dim);margin-top:4px;"></div>
+    <div id="pwTxt" style="font-size:21px;font-weight:800;margin:16px 0 6px;line-height:1.25;"></div>
+    <div id="pwSub" style="font-size:13px;color:var(--dim);min-height:36px;"></div>
+    <div style="height:8px;border-radius:4px;background:rgba(255,243,224,.12);margin:12px 0;overflow:hidden;"><div id="pwBar" style="height:100%;width:0;background:var(--green);"></div></div>
+    <div id="pwAx" style="font:11px ui-monospace,Consolas,monospace;color:var(--dim);min-height:16px;"></div>
+    <div style="display:flex;gap:10px;justify-content:center;margin-top:14px;"><button class="chip" id="pwSkip">Pular este passo</button><button class="chip" id="pwX">Cancelar</button></div>
+  </div>
+</div>
+
 <div id="pause" class="ov sheet-wrap"><div class="sheet">
   <div class="k">Pausa</div><h2 id="paName"></h2>
   <div class="row"><button class="btn go" id="paGo">CONTINUAR</button><button class="btn" id="paRestart">REINICIAR</button><button class="btn" id="paMenu">MENU</button></div>
-  <div class="row"><button class="btn" id="paMap">MAPA</button><button class="btn" id="paRep">VER REPLAY</button><button class="btn" id="paPed"></button><button class="btn" id="paSim"></button><button class="btn" id="paGfx"></button><button class="btn" id="paShd"></button><button class="btn" id="paSnd"></button><button class="btn" id="paEng">CORTAR MOTOR (TREINO)</button></div>
+  <div class="row"><button class="btn" id="paMap">MAPA</button><button class="btn" id="paRep">VER REPLAY</button><button class="btn" id="paPed"></button><button class="btn" id="paSens" style="display:none"></button><button class="btn" id="paSim"></button><button class="btn" id="paGfx"></button><button class="btn" id="paShd"></button><button class="btn" id="paSnd"></button><button class="btn" id="paEng">CORTAR MOTOR (TREINO)</button></div>
   <div class="keys" id="paKeys"></div>
 </div></div>
 
@@ -176,7 +188,7 @@ table.res{width:100%;border-collapse:collapse;margin:10px 0 2px;font-size:13px;}
    TERRA VERMELHA — piloto de fazenda no cerrado (Robinson R22)
    Núcleo: constantes da física, utilidades, ruído e estado global.
    ========================================================================= */
-const VERSION = "1.4";
+const VERSION = "1.5";
 
 // ---- Constantes físicas do R22 (as mesmas do Checkride Trainer) ----
 const KT = 0.514444, FT = 0.3048, MS2FPM = 196.85, G = 9.81, RHO = 1.225;
@@ -276,7 +288,7 @@ let camMode = 0;
 
 // ---- Progresso salvo no aparelho ----
 const SAVE_KEY = "terra_vermelha_v1";
-const OPT0 = { autoPedal: false, gfx: -1, sound: true, sim: false, shd: 1, rep: 1 };
+const OPT0 = { autoPedal: false, gfx: -1, sound: true, sim: false, shd: 1, rep: 1, padSens: 1 };
 let save = { medals: {}, best: {}, stamps: {}, opt: Object.assign({}, OPT0) };
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); if (s) { save = Object.assign(save, s); save.opt = Object.assign({}, OPT0, s.opt || {}); } } catch (_) { }
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (_) { } }
@@ -514,6 +526,168 @@ function syncPads() {
   $("pedKnob").style.left = (50 + pedal * 42) + "%";
   document.body.classList.toggle("tilt", !!tiltEnabled); document.body.classList.toggle("autoped", !!save.opt.autoPedal);
   const bt = $("bTilt"); bt.classList.toggle("on", !!tiltEnabled); bt.textContent = tiltEnabled ? "GIRO ✓" : "GIRO";
+}
+
+/* =========================================================================
+   JOYSTICK — manche de voo ou controle de videogame, lido pelo navegador (USB ou Bluetooth).
+   Mesmo módulo do jogo de São Paulo (versão 0.8 de lá); trazido para o Terra Vermelha 1.5 em 09/12/2026.
+   No Windows, o Saitek AV8R-02 do Carlos só aparece no Firefox: o Chrome e o Edge não listam manche de Xbox 360.
+
+   Cada aparelho entrega os eixos numa ordem própria (o Saitek Aviator AV8R-02, feito para Xbox 360,
+   aparece como controle de Xbox; um manche de PC aparece com outra numeração). Em vez de adivinhar,
+   o jogo tem um ASSISTENTE: pede "manche para a frente", "para a direita", "torça", "alavanca de ponta
+   a ponta" e aprende qual eixo é qual, em que sentido, e se a alavanca fica onde é deixada (coletivo
+   por posição, como no helicóptero) ou volta sozinha ao centro (coletivo que anda enquanto se empurra).
+   O resultado fica guardado por aparelho (save.pads). Sem configurar, o joystick não comanda nada.
+
+   Canais: os eixos do aparelho e, depois deles, o valor analógico de cada botão (gatilhos).
+   ========================================================================= */
+const PAD = { dev: null, id: "", map: null, need: false, wiz: null, ch: [], nAx: 0, prev: [], ctr: {}, rest: {} };
+const PAD_DZ = 0.05;                                      // zona morta da torção e dos pedais (5% do curso)
+const CYC_DZ = 0.03;                                      // zona morta do cíclico: só o bastante para esconder a folga do manche no centro
+const CYC_MIN = 0.03;                                     // abaixo deste comando a física freia a rotação (40_physics.js): ao sair da folga, o comando já começa aqui
+const PAD_SENS = [["normal", 1], ["alta", 1.3], ["máxima", 1.6]];   // ganho do cíclico; na alta, o comando máximo chega com uns 3/4 do curso
+function padLevel() { return clamp(save.opt.padSens | 0, 0, PAD_SENS.length - 1); }
+function padSensNext() { save.opt.padSens = (padLevel() + 1) % PAD_SENS.length; persist(); refreshOpts(); }
+
+function padForget() { PAD.dev = null; PAD.id = ""; PAD.map = null; PAD.need = false; PAD.prev = []; PAD.ctr = {}; PAD.rest = {}; if (PAD.wiz) padWizClose(); padChip(); }
+function padPick() {
+  let L = []; try { L = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(p => p && p.connected !== false && p.axes && p.axes.length >= 2) : []; } catch (e) { }
+  if (!L.length) return null; const pads = save.pads || {}; return L.find(p => pads[p.id]) || L[0];
+}
+function padName(id) { return String(id).replace(/\s*\(.*$/, "").trim().slice(0, 40) || "Joystick"; }
+function padLabel() { return !PAD.dev ? "Joystick: aperte um botão dele" : PAD.map ? "Joystick: ligado (reconfigurar)" : "Joystick: configurar"; }
+function padChip() {
+  const e = document.getElementById("oPad"); if (e) { e.textContent = padLabel(); e.classList.toggle("on", !!PAD.dev && !!PAD.map); }
+  for (const id of ["oSens", "paSens"]) { const b = document.getElementById(id); if (b) { b.textContent = "Sensibilidade do manche: " + PAD_SENS[padLevel()][0]; b.style.display = PAD.dev && PAD.map ? "" : "none"; } }
+}
+
+// roda a cada quadro, em qualquer tela: enxerga o aparelho, toca o assistente e lê os botões
+function padTick(dt) {
+  const p = padPick();
+  if (!p) { if (PAD.dev) { toast("Joystick desconectado", "warn", 3); padForget(); } return; }
+  if (p.id !== PAD.id) {
+    PAD.id = p.id; PAD.map = (save.pads || {})[p.id] || null; PAD.need = !PAD.map; PAD.prev = []; PAD.ctr = {}; PAD.rest = {}; PAD.dev = p; padChip();
+    toast(PAD.map ? "Joystick pronto: " + padName(p.id) : "Joystick detectado: configure no menu, botão Joystick", PAD.map ? "ok" : "warn", 5);
+  }
+  PAD.dev = p; PAD.nAx = p.axes.length; const ch = PAD.ch = Array.from(p.axes); for (const b of p.buttons) ch.push(typeof b === "object" ? b.value : +b);
+  const down = Array.from(p.buttons, b => typeof b === "object" ? !!b.pressed : b > 0.5), hit = k => k !== undefined && down[k] && !PAD.prev[k];
+  if (PAD.map && !PAD.wiz) padRest(dt);
+  if (PAD.wiz) padWizTick(dt, down);
+  else if (PAD.map && gameState === "flying") { const m = PAD.map; if (hit(m.pau)) togglePause(); if (!paused) { if (hit(m.act)) doAction(); if (hit(m.cam)) document.getElementById("bCam").onclick(); } }
+  PAD.prev = down;
+}
+// Centro de verdade do manche. A mola não volta sempre ao mesmo ponto (no AV8R-02 ele descansa de 3% a 7% fora do zero) e o
+// Firefox informa 0 até o eixo se mexer pela primeira vez, o que engana o passo "solte o manche" do assistente. Fora de voo,
+// eixo que já se mexeu e ficou parado por 1 s perto do centro calibrado passa a ser o centro, só nesta sessão. Em voo nada muda.
+function padRest(dt) {
+  for (const k of ["cyc", "lat", "ped"]) {
+    const s = PAD.map[k], v = s && PAD.ch[s.i]; if (!s || v === undefined) continue;
+    const r = PAD.rest[s.i] || (PAD.rest[s.i] = { v, t: 0, moved: false });
+    if (Math.abs(v - r.v) > 0.006) { r.v = v; r.t = 0; r.moved = true; } else r.t = gameState === "flying" ? 0 : r.t + dt;
+    if (r.moved && r.t >= 1 && Math.abs(v - s.c) < 0.12) PAD.ctr[s.i] = v;
+  }
+}
+// posição de um eixo calibrado, de -1 a 1 (1 = o extremo que o assistente pediu)
+function padNorm(src) {
+  if (!src) return null; const v = PAD.ch[src.i]; if (v === undefined) return null;
+  const c = PAD.ctr[src.i] === undefined ? src.c : PAD.ctr[src.i]; return clamp((v - c) / ((src.e - c) || 1), -1, 1);
+}
+function padAxis(src, dz) { const n = padNorm(src); if (n === null) return null; const a = Math.abs(n); return a < dz ? 0 : Math.sign(n) * (a - dz) / (1 - dz); }
+// cíclico: fora da folga do centro, o comando já nasce no mínimo que a física aceita e cresce conforme a sensibilidade escolhida
+function padCyc(src) {
+  const n = padNorm(src); if (n === null) return null; const a = Math.abs(n); if (a < CYC_DZ) return 0;
+  return Math.sign(n) * Math.min(1, CYC_MIN + (a - CYC_DZ) / (1 - CYC_DZ) * (PAD_SENS[padLevel()][1] - CYC_MIN));
+}
+// em voo, depois do teclado e do giroscópio: o joystick manda nos comandos que foram configurados
+function padControls(dt) {
+  if (!PAD.dev || !PAD.map || PAD.wiz) return; const m = PAD.map;
+  // cycS e latS são o cíclico depois do amortecedor de 0,10 s da física, feito para o dedo na tela: o manche de verdade já é suave, então passa direto
+  let n = padCyc(m.cyc); if (n !== null) { cyclic = -n; if (heli) heli.cycS = cyclic; }        // calibrado com "manche para a frente", que é cíclico negativo (nariz para baixo)
+  n = padCyc(m.lat); if (n !== null) { cyclicLat = n; if (heli) heli.latS = cyclicLat; }
+  if (!save.opt.autoPedal) { n = padAxis(m.ped, PAD_DZ); if (n !== null) pedal = n; }
+  const c = m.col; if (!c || PAD.ch[c.i] === undefined) return;
+  if (c.rate) collective = clamp(collective + padAxis(c, 0.12) * 0.45 * dt, 0, 1);            // comando de mola: anda enquanto se empurra
+  else collective = clamp(((PAD.ch[c.i] - c.lo) / ((c.hi - c.lo) || 1) - 0.02) / 0.96, 0, 1);   // alavanca: a posição dela é o coletivo
+}
+
+/* ---------------- assistente de configuração ---------------- */
+const WIZ_STEPS = ["rest", "cyc", "lat", "ped", "sweep", "low", "up", "act", "cam", "pau"];
+const WIZ_TXT = {
+  rest: ["Solte o manche e deixe tudo parado", "Medindo a posição de repouso…"],
+  cyc: ["Empurre o manche todo para a FRENTE e segure", "Como para baixar o nariz."],
+  lat: ["Manche todo para a DIREITA e segure", ""],
+  ped: ["Torça o manche para a DIREITA e segure", "Ou pise o pedal direito. Sem torção nem pedal? Toque em Pular: os pedais ficam automáticos."],
+  sweep: ["Alavanca de potência: leve de uma ponta à outra, duas vezes", "Ela vai ser o coletivo. Num controle de videogame, use o analógico que sobrou, para cima e para baixo."],
+  low: ["Deixe a alavanca na posição de COLETIVO EMBAIXO e segure parada", "É a posição do helicóptero pousado. O sentido é você quem escolhe."],
+  up: ["Este comando volta sozinho ao centro. Empurre para o lado de SUBIR e segure", "O coletivo vai andar enquanto você empurra e ficar onde parar."],
+  act: ["Aperte o botão que vai ser a AÇÃO", "Farol, soltar carga, trocar a hora no voo livre."],
+  cam: ["Aperte o botão para trocar a CÂMERA", ""],
+  pau: ["Aperte o botão da PAUSA", ""]
+};
+function padWizStart() {
+  PAD.wiz = { k: 0, t: 0, hold: 0, cand: -1, ext: 0, ok: 0, still: 0, last: NaN, map: {}, rest: null, used: {}, mn: null, mx: null, vals: null, col: null, spring: false, mid: 0 };
+  const e = document.getElementById("padWiz"); if (e) e.style.display = "flex"; padWizDraw();
+}
+function padWizClose() { PAD.wiz = null; const e = document.getElementById("padWiz"); if (e) e.style.display = "none"; }
+function padWizDraw() {
+  const w = PAD.wiz, st = WIZ_STEPS[w.k], T = WIZ_TXT[st], set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+  set("pwN", "passo " + (w.k + 1) + " de " + WIZ_STEPS.length); set("pwDev", padName(PAD.id)); set("pwTxt", T[0]); set("pwSub", T[1]);
+  const sk = document.getElementById("pwSkip"); if (sk) sk.style.visibility = st === "rest" || st === "cyc" || st === "lat" ? "hidden" : "visible";
+}
+function padWizNext() {
+  const w = PAD.wiz; w.t = 0; w.hold = 0; w.cand = -1; w.ok = 0; w.still = 0; w.last = NaN; w.ext = 0;
+  do { w.k++; } while (w.k < WIZ_STEPS.length && ((WIZ_STEPS[w.k] === "low" && (!w.col || w.spring)) || (WIZ_STEPS[w.k] === "up" && !w.spring)));
+  if (w.k >= WIZ_STEPS.length) padWizDone(); else padWizDraw();
+}
+function padWizSkip() {
+  const w = PAD.wiz; if (!w) return; const st = WIZ_STEPS[w.k]; if (st === "rest" || st === "cyc" || st === "lat") return;
+  if (st === "sweep" || st === "low" || st === "up") { if (w.col) delete w.used[w.col.i]; w.col = null; w.spring = false; delete w.map.col; }   // sem alavanca: o coletivo continua no teclado ou na tela
+  padWizNext();
+}
+function padWizDone() {
+  const m = PAD.wiz.map; padWizClose();
+  save.pads = save.pads || {}; save.pads[PAD.id] = m; PAD.map = m; PAD.ctr = {}; PAD.rest = {}; PAD.need = false; if (m.ped) save.opt.autoPedal = false;   // com torção ou pedal de verdade, os pedais passam a manuais
+  persist(); if (typeof refreshOpts === "function") refreshOpts(); padChip();
+}
+function padWizTick(dt, down) {
+  const w = PAD.wiz, ch = PAD.ch, nA = PAD.nAx, st = WIZ_STEPS[w.k]; w.t += dt; let bar = 0;
+  const dev = j => Math.abs(ch[j] - w.rest[j]);
+  if (st === "rest") { bar = w.t / 1.2; if (w.t >= 1.2) { w.rest = ch.slice(); padWizNext(); } }
+  else if (st === "cyc" || st === "lat" || st === "ped") {
+    // primeiro os eixos já aprendidos voltam ao repouso; depois, o eixo livre que mais saiu do lugar, segurado por meio segundo, é o escolhido
+    let busy = false; for (const j in w.used) if (+j < nA && dev(+j) > 0.3) busy = true;
+    let best = -1, bd = 0.55; if (!busy) for (let j = 0; j < nA; j++) if (!w.used[j] && dev(j) > bd) { bd = dev(j); best = j; }
+    if (best >= 0 && best === w.cand) { w.hold += dt; if (dev(best) > Math.abs(w.ext - w.rest[best])) w.ext = ch[best]; } else { w.cand = best; w.hold = 0; w.ext = best >= 0 ? ch[best] : 0; }
+    bar = w.hold / 0.5;
+    if (best >= 0 && w.hold >= 0.5) { w.map[st] = { i: best, c: +w.rest[best].toFixed(3), e: +w.ext.toFixed(3) }; w.used[best] = 1; padWizNext(); }
+  }
+  else if (st === "sweep") {
+    // o canal livre que varreu quase todo o curso, passando por valores intermediários (ou seja: analógico), é a alavanca
+    if (!w.mn) { w.mn = ch.slice(); w.mx = ch.slice(); w.vals = ch.map(() => ({})); }
+    let best = -1, br = 0;
+    for (let j = 0; j < ch.length; j++) {
+      if (w.used[j]) continue; w.mn[j] = Math.min(w.mn[j], ch[j]); w.mx[j] = Math.max(w.mx[j], ch[j]); w.vals[j][Math.round(ch[j] * 10)] = 1;
+      const r = w.mx[j] - w.mn[j]; if (r >= (j < nA ? 1.4 : 0.75) && Object.keys(w.vals[j]).length >= 6 && r > br) { br = r; best = j; }
+    }
+    if (best >= 0) { w.ok += dt; bar = w.ok; if (w.ok >= 1.0) { w.col = { i: best, mn: w.mn[best], mx: w.mx[best] }; w.used[best] = 1; padWizNext(); } }
+  }
+  else if (st === "low") {
+    // parada numa ponta: é alavanca, e essa ponta é o coletivo embaixo. Parada no meio por mais de 2 s: voltou sozinha, é comando de mola
+    const c = w.col, v = ch[c.i], f = (v - c.mn) / ((c.mx - c.mn) || 1); w.still = Math.abs(v - w.last) < 0.02 ? w.still + dt : 0; w.last = v; bar = w.still / 0.9;
+    if (w.still >= 0.9 && (f < 0.15 || f > 0.85)) { w.map.col = f < 0.15 ? { i: c.i, lo: +c.mn.toFixed(3), hi: +c.mx.toFixed(3) } : { i: c.i, lo: +c.mx.toFixed(3), hi: +c.mn.toFixed(3) }; padWizNext(); }
+    else if (w.still >= 2.2 && f > 0.3 && f < 0.7) { w.spring = true; w.mid = v; padWizNext(); }
+  }
+  else if (st === "up") {
+    const c = w.col, d = (ch[c.i] - w.mid) / ((c.mx - c.mn) || 1); w.hold = Math.abs(d) > 0.35 ? w.hold + dt : 0; bar = w.hold / 0.5;
+    if (w.hold >= 0.5) { w.map.col = { i: c.i, c: +w.mid.toFixed(3), e: +(d > 0 ? c.mx : c.mn).toFixed(3), rate: true }; padWizNext(); }
+  }
+  else {   // ação, câmera, pausa: o primeiro botão apertado que ainda não tem função
+    for (let k = 0; k < down.length; k++) if (down[k] && !PAD.prev[k] && !w.used[nA + k] && k !== w.map.act && k !== w.map.cam) { w.map[st] = k; padWizNext(); break; }
+  }
+  if (!PAD.wiz) return;
+  const b = document.getElementById("pwBar"); if (b) b.style.width = Math.round(clamp(bar, 0, 1) * 100) + "%";
+  const a = document.getElementById("pwAx"); if (a) a.textContent = "O jogo está lendo: " + ch.slice(0, nA).map(v => (v >= 0 ? "+" : "") + v.toFixed(2)).join("  ");
 }
 
 /* =========================================================================
@@ -4095,7 +4269,7 @@ function refreshOpts() {
   $("oGfx").textContent = $("paGfx").textContent = "Gráfico: " + q; $("oSnd").textContent = $("paSnd").textContent = save.opt.sound ? "Som: ligado" : "Som: desligado";
   const sOn = save.opt.shd !== 0, rOn = save.opt.rep !== 0;
   $("oShd").textContent = $("paShd").textContent = sOn ? "Sombras: ligadas" : "Sombras: desligadas"; $("oShd").classList.toggle("on", sOn); $("paShd").classList.toggle("on", sOn);
-  $("oRep").textContent = rOn ? "Replay: automático" : "Replay: só no botão"; $("oRep").classList.toggle("on", rOn);
+  $("oRep").textContent = rOn ? "Replay: automático" : "Replay: só no botão"; $("oRep").classList.toggle("on", rOn); padChip();
   $("paRep").style.display = repReady() ? "" : "none";
   $("oSim").textContent = $("paSim").textContent = save.opt.sim ? "Painel: simulador" : "Painel: simples"; $("oSim").classList.toggle("on", !!save.opt.sim); $("paSim").classList.toggle("on", !!save.opt.sim);
   $("oStamps").textContent = "Passaporte de pousos: " + Object.keys(save.stamps).length + "/" + STAMP_KEYS.length;
@@ -4204,6 +4378,7 @@ function takePhoto(x, y, z) {
 
 let lastT = 0, physAcc = 0;
 function frame(dt) {
+  padTick(dt);                                        // joystick: vale em qualquer tela (o assistente abre pelo menu)
   if (gameState === "replay") {                       // tocando o replay: nada de física nem de missão
     tSim += dt; repStep(dt);
     const rst = stateVals();
@@ -4216,7 +4391,7 @@ function frame(dt) {
   if (!paused) tSim += dt;
   let st = null;
   if (flying) {
-    keyControls(dt); if (tiltEnabled) applyTiltFrame(dt); syncPads();
+    keyControls(dt); if (tiltEnabled) applyTiltFrame(dt); padControls(dt); syncPads();
     physAcc += dt; const hs = 1 / 240; let guard = 0;
     while (physAcc >= hs && guard++ < 24) { if (!heli.crashed) physStep(hs); physAcc -= hs; }
     st = stateVals(); repRecord(dt);
@@ -4263,6 +4438,7 @@ function boot() {
       const gfx = () => { cycleQuality(); refreshOpts(); }; $("oGfx").onclick = gfx; $("paGfx").onclick = gfx;
       const shd = () => { toggleShadows(); refreshOpts(); }; $("oShd").onclick = shd; $("paShd").onclick = shd;
       $("oRep").onclick = () => { save.opt.rep = save.opt.rep === 0 ? 1 : 0; persist(); refreshOpts(); };
+      $("oPad").onclick = () => { if (PAD.dev) padWizStart(); else padChip(); }; $("oSens").onclick = padSensNext; $("paSens").onclick = padSensNext; $("pwSkip").onclick = padWizSkip; $("pwX").onclick = padWizClose;   // sem aparelho à vista, o botão só repete o pedido de apertar um botão dele
       $("paRep").onclick = () => repOpen("pause"); $("dbRep").onclick = () => repOpen("debrief"); repBind();
       const sim = () => { save.opt.sim = !save.opt.sim; persist(); refreshOpts(); }; $("oSim").onclick = sim; $("paSim").onclick = sim;
       const snd = () => { save.opt.sound = !save.opt.sound; persist(); sfx.ensure(); refreshOpts(); }; $("oSnd").onclick = snd; $("paSnd").onclick = snd;
