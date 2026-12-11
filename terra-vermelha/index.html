@@ -188,7 +188,7 @@ table.res{width:100%;border-collapse:collapse;margin:10px 0 2px;font-size:13px;}
    TERRA VERMELHA — piloto de fazenda no cerrado (Robinson R22)
    Núcleo: constantes da física, utilidades, ruído e estado global.
    ========================================================================= */
-const VERSION = "1.7";
+const VERSION = "1.8";
 
 // ---- Constantes físicas do R22 (as mesmas do Checkride Trainer) ----
 const KT = 0.514444, FT = 0.3048, MS2FPM = 196.85, G = 9.81, RHO = 1.225;
@@ -539,11 +539,14 @@ function syncPads() {
    a ponta" e aprende qual eixo é qual, em que sentido, e se a alavanca fica onde é deixada (coletivo
    por posição, como no helicóptero) ou volta sozinha ao centro (coletivo que anda enquanto se empurra).
    O resultado fica guardado por aparelho (save.pads). Sem configurar, o joystick não comanda nada.
+   Pedal (Carlos, 11/12/2026: "alterar o pedal para a alavanca de cima, se eu quiser, ou deixar na torção"): o passo do pedal aceita
+   a torção ou qualquer alavanca livre. Na torção o centro é onde ela volta sozinha; na alavanca, o meio do curso (pedal neutro).
 
    Canais: os eixos do aparelho e, depois deles, o valor analógico de cada botão (gatilhos).
    ========================================================================= */
 const PAD = { dev: null, id: "", map: null, need: false, wiz: null, ch: [], nAx: 0, prev: [], ctr: {}, rest: {} };
 const PAD_DZ = 0.05;                                      // zona morta da torção e dos pedais (5% do curso)
+const PED_LEVER_DZ = 0.08;                                // pedal numa alavanca: sem mola para achar o meio, o neutro é um pouco mais largo
 const CYC_DZ = 0.03;                                      // zona morta do cíclico: só o bastante para esconder a folga do manche no centro
 const CYC_MIN = 0.03;                                     // abaixo deste comando a física freia a rotação (40_physics.js): ao sair da folga, o comando já começa aqui
 const PAD_SENS = [["normal", 1], ["alta", 1.3], ["máxima", 1.6]];   // ganho do cíclico; na alta, o comando máximo chega com uns 3/4 do curso
@@ -582,7 +585,7 @@ function padTick(dt) {
 // eixo que já se mexeu e ficou parado por 1 s perto do centro calibrado passa a ser o centro, só nesta sessão. Em voo nada muda.
 function padRest(dt) {
   for (const k of ["cyc", "lat", "ped"]) {
-    const s = PAD.map[k], v = s && PAD.ch[s.i]; if (!s || v === undefined) continue;
+    const s = PAD.map[k], v = s && PAD.ch[s.i]; if (!s || s.lever || v === undefined) continue;   // alavanca fica onde é deixada: o meio dela não se reaprende
     const r = PAD.rest[s.i] || (PAD.rest[s.i] = { v, t: 0, moved: false });
     if (Math.abs(v - r.v) > 0.006) { r.v = v; r.t = 0; r.moved = true; } else r.t = gameState === "flying" ? 0 : r.t + dt;
     if (r.moved && r.t >= 1 && Math.abs(v - s.c) < 0.12) PAD.ctr[s.i] = v;
@@ -591,7 +594,9 @@ function padRest(dt) {
 // posição de um eixo calibrado, de -1 a 1 (1 = o extremo que o assistente pediu)
 function padNorm(src) {
   if (!src) return null; const v = PAD.ch[src.i]; if (v === undefined) return null;
-  const c = PAD.ctr[src.i] === undefined ? src.c : PAD.ctr[src.i]; return clamp((v - c) / ((src.e - c) || 1), -1, 1);
+  const c = PAD.ctr[src.i] === undefined ? src.c : PAD.ctr[src.i];
+  if (src.l !== undefined && (v - c) * (src.e - c) < 0) return clamp(-(v - c) / ((src.l - c) || 1), -1, 1);   // lado oposto com o curso dele (pedal esquerdo)
+  return clamp((v - c) / ((src.e - c) || 1), -1, 1);
 }
 function padAxis(src, dz) { const n = padNorm(src); if (n === null) return null; const a = Math.abs(n); return a < dz ? 0 : Math.sign(n) * (a - dz) / (1 - dz); }
 // cíclico: fora da folga do centro, o comando já nasce no mínimo que a física aceita e cresce conforme a sensibilidade escolhida
@@ -605,19 +610,21 @@ function padControls(dt) {
   // cycS e latS são o cíclico depois do amortecedor de 0,10 s da física, feito para o dedo na tela: o manche de verdade já é suave, então passa direto
   let n = padCyc(m.cyc); if (n !== null) { cyclic = -n; if (heli) heli.cycS = cyclic; }        // calibrado com "manche para a frente", que é cíclico negativo (nariz para baixo)
   n = padCyc(m.lat); if (n !== null) { cyclicLat = n; if (heli) heli.latS = cyclicLat; }
-  if (!save.opt.autoPedal) { n = padAxis(m.ped, PAD_DZ); if (n !== null) pedal = n; }
+  if (!save.opt.autoPedal) { n = padAxis(m.ped, m.ped && m.ped.lever ? PED_LEVER_DZ : PAD_DZ); if (n !== null) pedal = n; }
   const c = m.col; if (!c || PAD.ch[c.i] === undefined) return;
   if (c.rate) collective = clamp(collective + padAxis(c, 0.12) * 0.45 * dt, 0, 1);            // comando de mola: anda enquanto se empurra
   else collective = clamp(((PAD.ch[c.i] - c.lo) / ((c.hi - c.lo) || 1) - 0.02) / 0.96, 0, 1);   // alavanca: a posição dela é o coletivo
 }
 
 /* ---------------- assistente de configuração ---------------- */
-const WIZ_STEPS = ["rest", "cyc", "lat", "ped", "sweep", "low", "up", "act", "cam", "pau"];
+const WIZ_STEPS = ["rest", "cyc", "lat", "ped", "pedR", "pedN", "sweep", "low", "up", "act", "cam", "pau"];
 const WIZ_TXT = {
   rest: ["Solte o manche e deixe tudo parado", "Medindo a posição de repouso…"],
   cyc: ["Empurre o manche todo para a FRENTE e segure", "Como para baixar o nariz."],
   lat: ["Manche todo para a DIREITA e segure", ""],
-  ped: ["Torça o manche para a DIREITA e segure", "Ou pise o pedal direito. Sem torção nem pedal? Toque em Pular: os pedais ficam automáticos."],
+  ped: ["PEDAIS: torça o manche até o fim para os dois lados", "Prefere o pedal numa alavanca (a de cima, por exemplo)? Leve ESSA alavanca de uma ponta à outra. Sem nenhum dos dois? Toque em Pular: os pedais ficam automáticos."],
+  pedR: ["Agora segure no lado do PEDAL DIREITO", "Torção para a direita, ou a alavanca na ponta que vai ser o pedal direito."],
+  pedN: ["Solte o pedal e não mexa", "A torção volta sozinha ao centro. Se for alavanca, deixe onde está: o meio do curso vira o pedal neutro."],
   sweep: ["Alavanca de potência: leve de uma ponta à outra, duas vezes", "Ela vai ser o coletivo. Num controle de videogame, use o analógico que sobrou, para cima e para baixo."],
   low: ["Deixe a alavanca na posição de COLETIVO EMBAIXO e segure parada", "É a posição do helicóptero pousado. O sentido é você quem escolhe."],
   up: ["Este comando volta sozinho ao centro. Empurre para o lado de SUBIR e segure", "O coletivo vai andar enquanto você empurra e ficar onde parar."],
@@ -626,7 +633,7 @@ const WIZ_TXT = {
   pau: ["Aperte o botão da PAUSA", ""]
 };
 function padWizStart() {
-  PAD.wiz = { k: 0, t: 0, hold: 0, cand: -1, ext: 0, ok: 0, still: 0, last: NaN, map: {}, rest: null, used: {}, mn: null, mx: null, vals: null, col: null, spring: false, mid: 0 };
+  PAD.wiz = { k: 0, t: 0, hold: 0, cand: -1, ext: 0, ok: 0, still: 0, last: NaN, map: {}, rest: null, used: {}, mn: null, mx: null, vals: null, col: null, spring: false, mid: 0, ped: null };
   const e = document.getElementById("padWiz"); if (e) e.style.display = "flex"; padWizDraw();
 }
 function padWizClose() { PAD.wiz = null; const e = document.getElementById("padWiz"); if (e) e.style.display = "none"; }
@@ -643,6 +650,7 @@ function padWizNext() {
 function padWizSkip() {
   const w = PAD.wiz; if (!w) return; const st = WIZ_STEPS[w.k]; if (st === "rest" || st === "cyc" || st === "lat") return;
   if (st === "sweep" || st === "low" || st === "up") { if (w.col) delete w.used[w.col.i]; w.col = null; w.spring = false; delete w.map.col; }   // sem alavanca: o coletivo continua no teclado ou na tela
+  if (st === "ped" || st === "pedR" || st === "pedN") { if (w.ped) delete w.used[w.ped.i]; w.ped = null; delete w.map.ped; w.mn = null; w.k = WIZ_STEPS.indexOf("pedN"); }   // sem pedal: automáticos
   padWizNext();
 }
 function padWizDone() {
@@ -654,7 +662,7 @@ function padWizTick(dt, down) {
   const w = PAD.wiz, ch = PAD.ch, nA = PAD.nAx, st = WIZ_STEPS[w.k]; w.t += dt; let bar = 0;
   const dev = j => Math.abs(ch[j] - w.rest[j]);
   if (st === "rest") { bar = w.t / 1.2; if (w.t >= 1.2) { w.rest = ch.slice(); padWizNext(); } }
-  else if (st === "cyc" || st === "lat" || st === "ped") {
+  else if (st === "cyc" || st === "lat") {
     // primeiro os eixos já aprendidos voltam ao repouso; depois, o eixo livre que mais saiu do lugar, segurado por meio segundo, é o escolhido
     let busy = false; for (const j in w.used) if (+j < nA && dev(+j) > 0.3) busy = true;
     let best = -1, bd = 0.55; if (!busy) for (let j = 0; j < nA; j++) if (!w.used[j] && dev(j) > bd) { bd = dev(j); best = j; }
@@ -662,15 +670,29 @@ function padWizTick(dt, down) {
     bar = w.hold / 0.5;
     if (best >= 0 && w.hold >= 0.5) { w.map[st] = { i: best, c: +w.rest[best].toFixed(3), e: +w.ext.toFixed(3) }; w.used[best] = 1; padWizNext(); }
   }
-  else if (st === "sweep") {
-    // o canal livre que varreu quase todo o curso, passando por valores intermediários (ou seja: analógico), é a alavanca
+  else if (st === "sweep" || st === "ped") {
+    // o canal livre que varreu quase todo o curso, passando por valores intermediários (ou seja: analógico), é a alavanca (ou a torção, no passo do pedal)
     if (!w.mn) { w.mn = ch.slice(); w.mx = ch.slice(); w.vals = ch.map(() => ({})); }
     let best = -1, br = 0;
     for (let j = 0; j < ch.length; j++) {
       if (w.used[j]) continue; w.mn[j] = Math.min(w.mn[j], ch[j]); w.mx[j] = Math.max(w.mx[j], ch[j]); w.vals[j][Math.round(ch[j] * 10)] = 1;
-      const r = w.mx[j] - w.mn[j]; if (r >= (j < nA ? 1.4 : 0.75) && Object.keys(w.vals[j]).length >= 6 && r > br) { br = r; best = j; }
+      const r = w.mx[j] - w.mn[j]; if (r >= (j < nA ? (st === "ped" ? 1.2 : 1.4) : 0.75) && Object.keys(w.vals[j]).length >= 6 && r > br) { br = r; best = j; }
     }
-    if (best >= 0) { w.ok += dt; bar = w.ok; if (w.ok >= 1.0) { w.col = { i: best, mn: w.mn[best], mx: w.mx[best] }; w.used[best] = 1; padWizNext(); } }
+    if (best >= 0) { w.ok += dt; bar = w.ok; if (w.ok >= 1.0) { const q = { i: best, mn: w.mn[best], mx: w.mx[best] }; if (st === "ped") w.ped = q; else w.col = q; w.used[best] = 1; w.mn = null; padWizNext(); } }
+  }
+  else if (st === "pedR") {
+    // parado numa ponta por meio segundo: essa ponta é o pedal direito, a outra o esquerdo
+    const q = w.ped, v = ch[q.i]; q.mn = Math.min(q.mn, v); q.mx = Math.max(q.mx, v); const f = (v - q.mn) / ((q.mx - q.mn) || 1);
+    w.still = Math.abs(v - w.last) < 0.02 ? w.still + dt : 0; w.last = v; bar = w.still / 0.5;
+    if (w.still >= 0.5 && (f < 0.15 || f > 0.85)) { q.e = f > 0.5 ? q.mx : q.mn; q.l = f > 0.5 ? q.mn : q.mx; padWizNext(); }
+  }
+  else if (st === "pedN") {
+    // solto: a torção volta sozinha para o meio (centro = onde parou); a alavanca fica na ponta (centro = meio do curso)
+    const q = w.ped, v = ch[q.i], f = (v - q.l) / ((q.e - q.l) || 1); w.still = Math.abs(v - w.last) < 0.02 ? w.still + dt : 0; w.last = v;
+    const mid = f > 0.25 && f < 0.75; bar = mid ? w.still / 0.8 : w.still / 2;
+    const r3 = x => +x.toFixed(3);
+    if (mid && w.still >= 0.8) { w.map.ped = { i: q.i, c: r3(v), e: r3(q.e), l: r3(q.l) }; padWizNext(); }
+    else if (f > 0.85 && w.still >= 2) { w.map.ped = { i: q.i, c: r3((q.e + q.l) / 2), e: r3(q.e), l: r3(q.l), lever: true }; padWizNext(); }
   }
   else if (st === "low") {
     // parada numa ponta: é alavanca, e essa ponta é o coletivo embaixo. Parada no meio por mais de 2 s: voltou sozinha, é comando de mola
@@ -3054,6 +3076,13 @@ function rainUpdate(dt) {
 }
 function systemsSetup() { herdSetup(); fireSetup(); peopleSetup(); lifeSetup(); rainSetup(); citySetup(); }
 function systemsUpdate(dt) { herdUpdate(dt); slingUpdate(dt); fireUpdate(dt); peopleUpdate(dt); lifeUpdate(dt); washUpdate(dt); rainUpdate(dt); cityUpdate(dt); }
+// no replay só segue vivo o que não é gravado (poeira do rotor, chuva, trânsito da cidade); carga, gado, fogo, gente, caminhão e bichos
+// são repostos pelo replay (87_replay.js). A fumaça do fogo sai das chamas gravadas.
+function systemsReplay(dt) {
+  washUpdate(dt); rainUpdate(dt); cityUpdate(dt);
+  const m = FIRE.mesh; if (!m || !m.count) return; const A = m.instanceMatrix.array, w = windVec();
+  for (let q = 0; q < m.count; q++) if (Math.random() < dt * 0.9) { const o = q * 16; emit({ x: A[o + 12], y: A[o + 13] + 4, z: A[o + 14], vx: w.x * 0.6 + (Math.random() - 0.5) * 2, vy: 5 + Math.random() * 4, vz: w.z * 0.6 + (Math.random() - 0.5) * 2, life: 9, size: 9, grow: 9, drag: 0.12, r: 0.22, g: 0.2, b: 0.2, a: 0.34 }); }
+}
 function systemsReset() { natalClear(); cityReset(); slingOff(); fireOff(); peopleSet([]); rainSet(false); herdInit(0, 0, 0, 0); if (LIFE.truck) { LIFE.truck.userData.parked = false; LIFE.truck.visible = true; } if (LIFE.jag) LIFE.jag.visible = false; }
 
 /* =========================================================================
@@ -3532,7 +3561,9 @@ STAMP_KEYS.push("heliporto", "praca", "estadio", "hospital", "torre");
    O pinhal e a carreta fazem parte do mapa (aparecem em todos os voos); os fardos só nesta missão.
    Projeto: docs/2026-12-10-pinheiros-de-natal-design.md
    ========================================================================= */
-const NATAL = { pinhal: { x: 160, z: 1855, w: 200, d: 130 }, truck: null, bedH: 1.35, bedL: 12, bedW: 2.6, bedY: 0, picks: [], gold: 900, silver: 1200 };   // medalhas: o piloto automático de teste, cauteloso, faz em 18:17
+const NATAL = { pinhal: { x: 160, z: 1855, w: 200, d: 130 }, truck: null, bedH: 1.35, bedL: 12, bedW: 2.6, bedY: 0, picks: [], gold: 900, silver: 1200, hit: 4, drop: 6.5 };   // medalhas: o piloto automático de teste, cauteloso, faz em 18:17
+// hit: pancada que perde o fardo quando ele bate ainda no cabo (o piloto desceu rápido demais). drop: o mesmo para o fardo SOLTO pelo
+// botão, que cai livre — 6,5 m/s é uma queda de uns 2 m (pedido do Carlos em 11/12/2026: soltar baixo, dentro da carreta, entrega)
 // carroceria: (u ao longo da carreta, v de lado), em metros a partir do meio do piso → [x, z] do mundo; e o contrário
 function natalBed(u, v) { const t = NATAL.truck, c = Math.cos(t.yaw), s = Math.sin(t.yaw); return [t.x + c * u - s * v, t.z + s * u + c * v]; }
 function natalLocal(x, z) { const t = NATAL.truck, c = Math.cos(t.yaw), s = Math.sin(t.yaw), dx = x - t.x, dz = z - t.z; return [dx * c + dz * s, -dx * s + dz * c]; }
@@ -3590,8 +3621,8 @@ const NATAL_MISSION = {
   id: "natal", name: "Pinheiros de Natal", tag: "Carga externa de precisão", tod: "golden", wind: { kt: 5, from: 70, gust: 1 }, hotK: 0.96, herd: [20, 640, 1730, 70],
   blurb: "Dezembro: o pinhal da fazenda virou árvore de Natal. Seis fardos de pinheiros cortados na clareira, e a carreta esperando na estrada.",
   desc: "A equipe cortou os pinheiros e amarrou em fardos de oito árvores. Engate um de cada vez, leve até a carreta parada na estrada da fazenda e assente o fardo dentro da carroceria — no piso ou em cima de outro fardo. Fardo no chão não conta. Depois de seis, pouse no heliponto da sede. Fim de tarde quente: o R22 sobe devagar com 90 kg no cabo.",
-  goals: ["Engatar: pairar sobre o fardo a 15–35 pés por 2,5 s", "Assentar seis fardos dentro da carroceria, parados por 1 s", "Pousar no heliponto da sede"],
-  tips: ["Chegue alto e devagar e pare o balanço antes de descer sobre a carreta.", "A carroceria tem 2,6 m de largura: o fardo deitado cabe com meio metro de folga de cada lado.", "Pancada acima de 4 m/s quebra os galhos e o fardo é perdido. Ouro pede toque de até 2 m/s e nenhum fardo perdido."],
+  goals: ["Engatar: pairar sobre o fardo a 15–35 pés por 2,5 s", "Assentar seis fardos dentro da carroceria: parados por 1 s no cabo, ou soltos baixo pelo botão", "Pousar no heliponto da sede"],
+  tips: ["Chegue alto e devagar e pare o balanço antes de descer sobre a carreta.", "A carroceria tem 2,6 m de largura: o fardo deitado cabe com meio metro de folga de cada lado.", "Pancada acima de 4 m/s quebra os galhos e o fardo é perdido. Solto pelo botão logo acima da carroceria, ele aguenta uma queda de uns 2 m. Ouro pede toque de até 2 m/s e nenhum fardo perdido."],
   focus: () => ({ x: (NATAL.pinhal.x + NATAL.truck.x) / 2, y: 15, z: (NATAL.pinhal.z + NATAL.truck.z) / 2, r: 430, h: 150 }),
   setup(M) {
     natalClear(); M.picks = NATAL.picks.map(q => q.slice()); M.cur = 0; M.n = 0; M.lost = 0; M.maxImp = 0; M.state = "hook"; M.props = []; M.wait = [];
@@ -3603,16 +3634,21 @@ const NATAL_MISSION = {
   update(M, dt, st) {
     if (M.state === "land") { if (landedAt(SITES.base.x, SITES.base.z, 9, SITES.base.y)) missionEnd(true, "Seis fardos na carreta, " + (M.lost ? M.lost + (M.lost > 1 ? " perdidos" : " perdido") + " no caminho." : "nenhum galho quebrado.")); return; }
     if (!SL.on) return;
-    const imp = SL.impact; SL.impact = 0;
-    if (imp > 4 || (SL.grounded && isWater(SL.x, SL.z))) { slingOff(); M.lost++; sfx.beep(220, 0.25, 0.3); natalNext(M, imp > 4 ? "Pancada de " + fmt(imp, 1) + " m/s: galhos quebrados, fardo perdido. A equipe solta o próximo." : "O fardo caiu na água e foi perdido. A equipe solta o próximo."); return; }
+    const imp = SL.impact, lim = M.state === "drop" ? NATAL.drop : NATAL.hit; SL.impact = 0;
+    if (imp > lim || (SL.grounded && isWater(SL.x, SL.z))) { slingOff(); M.lost++; sfx.beep(220, 0.25, 0.3); natalNext(M, imp > lim ? "Pancada de " + fmt(imp, 1) + " m/s: galhos quebrados, fardo perdido. A equipe solta o próximo." : "O fardo caiu na água e foi perdido. A equipe solta o próximo."); return; }
     if (imp > 0) M.maxImp = Math.max(M.maxImp, imp);
+    const inBed = () => { const [u, v] = natalLocal(SL.x, SL.z); return Math.abs(u) <= NATAL.bedL / 2 - 1.1 && Math.abs(v) <= 0.9 && SL.y - SL.half >= NATAL.bedY - 0.3; };
     if (M.state === "hook") {
       const ok = !SL.attached && hoverAt(SL.x, SL.z, 4.5, SL.y - SL.half, 3.5, 11, 5);
       if (hold(M, "hk", ok, dt, 2.5, "ENGATANDO")) { SL.attached = true; M.hk = 0; M.state = "carry"; sfx.chime(); toast(M.n ? "Engatado. Mais um para a carreta." : "Engatado! Suba devagar até o cabo esticar.", "ok", 3); }
     } else if (M.state === "carry") {
-      if (!SL.attached) { M.state = "hook"; M.rl = 0; toast("O fardo ficou fora da carroceria. Engate de novo onde ele está.", "warn", 4); return; }
-      const [u, v] = natalLocal(SL.x, SL.z), ok = SL.grounded && Math.abs(u) <= NATAL.bedL / 2 - 1.1 && Math.abs(v) <= 0.9 && SL.y - SL.half >= NATAL.bedY - 0.3 && Math.hypot(SL.vx, SL.vz) < 1.2;
+      if (!SL.attached) { M.state = "drop"; M.dropT = 0; M.rl = 0; return; }      // solto pelo botão: o resultado sai quando o fardo parar
+      const ok = SL.grounded && inBed() && Math.hypot(SL.vx, SL.vz) < 1.2;
       if (hold(M, "rl", ok, dt, 1.0, "ASSENTANDO")) natalDeliver(M);
+    } else if (M.state === "drop") {
+      M.dropT += dt; if (!SL.grounded || (Math.hypot(SL.vx, SL.vz) > 0.4 && M.dropT < 5)) return;
+      if (inBed()) natalDeliver(M);
+      else { M.state = "hook"; M.hk = 0; toast("O fardo ficou fora da carroceria. Engate de novo onde ele está.", "warn", 4); }
     }
   },
   hud(M) {
@@ -3622,7 +3658,7 @@ const NATAL_MISSION = {
   },
   markers(M) {
     if (M.state === "hook") return [mark(SL.x, SL.z, "Fardo", { r: 5, color: 0xffc14a })];
-    if (M.state === "carry") { const b = natalBed(0, 0); return [{ x: b[0], y: NATAL.bedY, z: b[1], label: "Carreta", r: 6 }]; }
+    if (M.state === "carry" || M.state === "drop") { const b = natalBed(0, 0); return [{ x: b[0], y: NATAL.bedY, z: b[1], label: "Carreta", r: 6 }]; }
     return [mark(SITES.base.x, SITES.base.z, "Heliponto", { r: 9 })];
   },
   result(M) {
@@ -4271,9 +4307,95 @@ const sfx = (function () {
 const REP = {
   HZ: 30, DT: 1 / 30, SECS: 60, S: 21,          // 30 amostras por segundo, 21 números cada
   buf: null, cap: 0, start: 0, n: 0, acc: 0,    // anel: quando enche, o mais antigo sai
-  on: false, play: false, rate: 1, i: 0, endHit: false, from: null, hs: null, sv: null, uiT: 9
+  on: false, play: false, rate: 1, i: 0, endHit: false, from: null, hs: null, sv: null, uiT: 9, abs: 0   // abs: amostras gravadas desde a decolagem
 };
-function repReset() { REP.start = 0; REP.n = 0; REP.acc = 0; }
+function repReset() { REP.start = 0; REP.n = 0; REP.acc = 0; REP.abs = 0; REPW.start = 0; REPW.n = 0; REPW.objs = []; REPW.idx = new Map(); REPW.added = []; }
+
+/* O MAPA NO REPLAY (pedido do Carlos em 11/12/2026: "a gravação não mostra como o mapa estava", ex.: o fardo de pinheiros no cabo).
+   A cada 3 amostras do helicóptero (10 por segundo) guarda também o que se mexe no mapa: a carga no cabo e a corda, os objetos da
+   missão (fardos, carros da polícia, canoa…), o caminhão e a onça da fazenda, e os grupos de gado, gente, fogo e pássaros.
+   No replay isso é reposto (interpolado) em vez de simulado; ao sair, tudo volta exatamente como estava. */
+const REPW = { EVERY: 3, cap: 601, ring: [], start: 0, n: 0, objs: [], idx: new Map(), added: [], live: null, cur: null };
+const REPW_K = 11;                                   // por objeto: presença (0 fora da cena, 1 escondido, 2 visível), posição, rotação, escala, intensidade da luz
+function repWObjs() {
+  const L = [], add = o => { if (o && o.isObject3D && L.indexOf(o) < 0) L.push(o); };
+  if (typeof HELI !== "undefined" && HELI) { if (HELI.loads) for (const k in HELI.loads) add(HELI.loads[k]); add(HELI.water); }
+  if (M && M.props) M.props.forEach(add);
+  if (typeof LIFE !== "undefined") { add(LIFE.truck); add(LIFE.jag); }
+  if (typeof CT !== "undefined") { add(CT.fug); if (CT.pol) CT.pol.forEach(add); }
+  if (typeof FIRE !== "undefined") add(FIRE.light);
+  return L;
+}
+function repWGroups() {   // grupos desenhados de uma vez (InstancedMesh) que mudam a cada quadro
+  const L = []; for (const g of [typeof HERD !== "undefined" && HERD.mesh, typeof FIRE !== "undefined" && FIRE.mesh, typeof PPL !== "undefined" && PPL.mesh, typeof LIFE !== "undefined" && LIFE.birds]) if (g && g.isInstancedMesh) L.push(g);
+  return L;
+}
+// fotografa o mapa agora em s (reaproveita os vetores do anel)
+function repWCap(s, a) {
+  const objs = REPW.objs; for (const o of repWObjs()) if (!REPW.idx.has(o)) { REPW.idx.set(o, objs.length); objs.push(o); }
+  const K = REPW_K, need = objs.length * K; if (!s.o || s.o.length < need) s.o = new Float32Array(Math.max(need * 2, 64));
+  s.a = a; s.no = objs.length; const A = s.o;
+  for (let i = 0; i < objs.length; i++) {
+    const q = objs[i], k = i * K; A[k] = q.parent ? (q.visible ? 2 : 1) : 0;
+    A[k + 1] = q.position.x; A[k + 2] = q.position.y; A[k + 3] = q.position.z; A[k + 4] = q.rotation.x; A[k + 5] = q.rotation.y; A[k + 6] = q.rotation.z;
+    A[k + 7] = q.scale.x; A[k + 8] = q.scale.y; A[k + 9] = q.scale.z; A[k + 10] = q.isLight ? q.intensity : 0;
+  }
+  s.g = s.g || [];
+  repWGroups().forEach((g, j) => {
+    const e = s.g[j] || (s.g[j] = {}), c = g.count, nm = c * 16; if (!e.m || e.m.length < nm) e.m = new Float32Array(Math.max(Math.ceil(nm * 1.25), 16));
+    e.m.set(g.instanceMatrix.array.subarray(0, nm)); e.c = c; e.vis = g.visible; e.hasC = !!g.instanceColor;
+    if (e.hasC) { const nc = c * 3; if (!e.col || e.col.length < nc) e.col = new Float32Array(Math.max(Math.ceil(nc * 1.25), 3)); e.col.set(g.instanceColor.array.subarray(0, nc)); }
+  });
+  const r = typeof HELI !== "undefined" && HELI && HELI.rope; s.rv = !!(r && r.visible);
+  if (r) { const p = r.geometry.attributes.position, h = heli || { x: 0, y: 0, z: 0 }; s.r = [p.getX(0) - h.x, p.getY(0) - h.y, p.getZ(0) - h.z, p.getX(1), p.getY(1), p.getZ(1), p.getX(0), p.getY(0), p.getZ(0)]; }
+  s.drop = typeof SL !== "undefined" && SL.on && SL.kind === "bucket" && SL.dropping && SL.water > 0;
+  const am = typeof HELI !== "undefined" && HELI && HELI.aim; s.aim = am ? [am.x, am.y, am.z] : null;   // para onde o farol de busca aponta
+  return s;
+}
+function repWPush(a) {
+  let slot; if (REPW.n < REPW.cap) { slot = (REPW.start + REPW.n) % REPW.cap; REPW.n++; } else { slot = REPW.start; REPW.start = (REPW.start + 1) % REPW.cap; }
+  REPW.ring[slot] = repWCap(REPW.ring[slot] || {}, a);
+}
+// repõe o mapa entre duas fotografias (t de 0 a 1); objeto que pulou longe (fardo novo, carga trocada) não é arrastado pelo caminho
+function repWSet(s0, s1, t) {
+  const objs = REPW.objs, K = REPW_K;
+  for (let i = 0; i < objs.length; i++) {
+    const q = objs[i]; if (i >= s0.no) { q.visible = false; continue; }   // ainda não existia
+    const A = s0.o, k = i * K, B = i < s1.no ? s1.o : A;
+    const jump = A[k] !== B[k] || Math.hypot(B[k + 1] - A[k + 1], B[k + 2] - A[k + 2], B[k + 3] - A[k + 3]) > 25, u = jump ? (t < 0.5 ? 0 : 1) : t;
+    const L = j => A[k + j] + (B[k + j] - A[k + j]) * u, W = j => A[k + j] + wrapPi(B[k + j] - A[k + j]) * u, pres = (u < 0.5 ? A : B)[k];
+    if (pres > 0 && !q.parent) { scene.add(q); REPW.added.push(q); }
+    q.visible = pres > 1.5; q.position.set(L(1), L(2), L(3)); q.rotation.set(W(4), W(5), W(6)); q.scale.set(L(7), L(8), L(9)); if (q.isLight) q.intensity = L(10);
+  }
+  repWGroups().forEach((g, j) => {
+    const e0 = s0.g && s0.g[j], e1 = s1.g && s1.g[j]; if (!e0) return;
+    const c = e0.c, n = c * 16, d = g.instanceMatrix.array; g.count = c; g.visible = e0.vis;
+    if (e1 && e1.c === c && t > 0) for (let i = 0; i < n; i++) d[i] = e0.m[i] + (e1.m[i] - e0.m[i]) * t; else d.set(e0.m.subarray(0, n));
+    g.instanceMatrix.needsUpdate = true;
+    if (e0.hasC && g.instanceColor) { g.instanceColor.array.set(e0.col.subarray(0, c * 3)); g.instanceColor.needsUpdate = true; }
+  });
+  const r = typeof HELI !== "undefined" && HELI && HELI.rope;
+  if (r && s0.r) {
+    r.visible = s0.rv; const p = r.geometry.attributes.position, R1 = s1.rv && s1.r ? s1.r : s0.r, L = j => s0.r[j] + (R1[j] - s0.r[j]) * t;
+    if (s0 === REPW.live) { p.setXYZ(0, s0.r[6], s0.r[7], s0.r[8]); p.setXYZ(1, s0.r[3], s0.r[4], s0.r[5]); }   // de volta ao voo: exatamente como estava
+    else { p.setXYZ(0, heli.x + L(0), heli.y + L(1), heli.z + L(2)); p.setXYZ(1, L(3), L(4), L(5)); }            // corda presa ao gancho do helicóptero do replay
+    p.needsUpdate = true;
+  }
+  if (typeof HELI !== "undefined" && HELI) { const A = s0.aim, B = s1.aim || A; HELI.aim = A ? { x: A[0] + (B[0] - A[0]) * t, y: A[1] + (B[1] - A[1]) * t, z: A[2] + (B[2] - A[2]) * t } : null; }
+  REPW.cur = s0;
+}
+// o mapa no instante fi do replay (em amostras do helicóptero)
+function repWApply(fi) {
+  if (!REPW.n) return; const W = REPW.ring, a = REP.abs - REP.n + fi, first = W[REPW.start];
+  const j = clamp(Math.floor((a - first.a) / REPW.EVERY), 0, REPW.n - 1), s0 = W[(REPW.start + j) % REPW.cap], s1 = j + 1 < REPW.n ? W[(REPW.start + j + 1) % REPW.cap] : s0;
+  repWSet(s0, s1, s1 === s0 ? 0 : clamp((a - s0.a) / Math.max(1, s1.a - s0.a), 0, 1));
+}
+// efeitos que o replay refaz a partir do que foi gravado: a água saindo do balde
+function repWFx(dt) {
+  const s = REPW.cur; if (!s || !s.drop || typeof HELI === "undefined" || !HELI.loads || !HELI.loads.bucket) return;
+  const b = HELI.loads.bucket.position, n = Math.ceil(9 * dt * 60);
+  for (let i = 0; i < n; i++) emit({ x: b.x + (Math.random() - 0.5) * 1.6, y: b.y - 0.5, z: b.z + (Math.random() - 0.5) * 0.8, vx: (Math.random() - 0.5) * 3, vy: -2 - Math.random() * 2, vz: (Math.random() - 0.5) * 3, life: 2.5, size: 0.7, grow: 1.1, grav: 9, drag: 0.15, r: 0.80, g: 0.92, b: 1, a: 0.42 });
+}
 function repReady() { return REP.n >= REP.HZ * 2; }          // menos de 2 s não vale replay
 function repDur() { return Math.max(0, (REP.n - 1) / REP.HZ); }
 
@@ -4292,6 +4414,7 @@ function repPush() {
   A[o + 15] = h.beta || 0; A[o + 16] = h.vrs || 0;
   A[o + 17] = (h.onGround ? 1 : 0) | (h.crashed ? 2 : 0) | (engineOn ? 4 : 0) | (h.wideOpen ? 8 : 0);
   A[o + 18] = cyclic; A[o + 19] = cyclicLat; A[o + 20] = pedal;   // os comandos do piloto também voltam na tela
+  const a = REP.abs++; if (a % REPW.EVERY === 0) repWPush(a);
 }
 function repRecord(dt) {
   REP.acc += dt; let g = 0;
@@ -4319,11 +4442,12 @@ function repApply(fi) {
 function repOpen(from) {
   if (REP.on || !repReady()) return false;
   REP.from = from || "debrief";
+  REPW.live = repWCap(REPW.live || {}, -1); REPW.added = [];   // o mapa como está agora, para devolver ao sair
   REP.sv = { heli, collective, cyclic, cyclicLat, pedal, engineOn, paused, gameState, camMode, shake, az: CAM.az, el: CAM.el, dist: CAM.dist, yaw: CAM.yaw, look: { yaw: CAM.look.yaw, pitch: CAM.look.pitch } };
   REP.hs = REP.hs || newHeli({});
   REP.on = true; REP.play = true; REP.rate = 1; REP.i = 0; REP.endHit = false; REP.uiT = 9;
   heli = REP.hs; heli.done = true; paused = false; shake = 0; gameState = "replay";
-  repApply(0);
+  repApply(0); repWApply(0);
   camMode = 0; CAM.az = 0; CAM.el = 0.26; CAM.dist = 17; CAM.yaw = heli.yaw; CAM.look.yaw = 0; CAM.look.pitch = 0;
   TOASTS.length = 0; show(null); $("bAct").style.display = "none";
   document.body.classList.remove("fly"); document.body.classList.add("rep"); showMap = false;
@@ -4338,6 +4462,7 @@ function repClose() {
   heli = s.heli; collective = s.collective; cyclic = s.cyclic; cyclicLat = s.cyclicLat; pedal = s.pedal; engineOn = s.engineOn; camMode = s.camMode; shake = 0;
   CAM.az = s.az; CAM.el = s.el; CAM.dist = s.dist; CAM.yaw = s.yaw; CAM.look.yaw = s.look.yaw; CAM.look.pitch = s.look.pitch;
   gameState = s.gameState; paused = s.paused; TOASTS.length = 0;
+  const L = REPW.live; repWSet(L, L, 0); for (const q of REPW.added) { const i = REPW.idx.get(q); if (i === undefined || i >= L.no || L.o[i * REPW_K] === 0) scene.remove(q); } REPW.added = []; REPW.cur = null;
   if (REP.from === "pause") { document.body.classList.add("fly"); $("bAct").style.display = curAction ? "flex" : "none"; show("pause"); }
   else show("debrief");
 }
@@ -4346,16 +4471,16 @@ function repStep(dt) {
     REP.i += dt * REP.HZ * REP.rate;
     if (REP.i >= REP.n - 1) { REP.i = REP.n - 1; REP.play = false; REP.endHit = true; repUi(true); }
   }
-  repApply(REP.i);
+  repApply(REP.i); repWApply(REP.i);
   const sdt = REP.play ? dt * REP.rate : 0;
-  if (sdt > 0) { systemsUpdate(sdt); updateProps(sdt); driftClouds(sdt); updateParticles(sdt); }
+  if (sdt > 0) { (typeof systemsReplay === "function" ? systemsReplay : systemsUpdate)(sdt); repWFx(sdt); updateProps(sdt); driftClouds(sdt); updateParticles(sdt); }   // só o que não foi gravado (poeira, chuva, trânsito) segue vivo
   updateHeliModel(sdt);
   REP.uiT += dt; if (REP.uiT > 0.1) { REP.uiT = 0; repUi(false); } else repUi(false, true);
 }
 function repSeek(fi) {
   REP.i = clamp(fi, 0, REP.n - 1); REP.endHit = REP.i >= REP.n - 1;
   if (REP.endHit) REP.play = false;
-  repApply(REP.i); repUi(true);
+  repApply(REP.i); repWApply(REP.i); repUi(true);
 }
 function repPlayPause() {
   if (REP.endHit && !REP.play) { REP.i = 0; REP.endHit = false; REP.play = true; }
@@ -4537,7 +4662,7 @@ function frame(dt) {
     keyControls(dt); if (tiltEnabled) applyTiltFrame(dt); padControls(dt); syncPads();
     physAcc += dt; const hs = 1 / 240; let guard = 0;
     while (physAcc >= hs && guard++ < 24) { if (!heli.crashed) physStep(hs); physAcc -= hs; }
-    st = stateVals(); repRecord(dt);
+    st = stateVals();
     if (!heli.done) {
       M.t += dt; mission.update(M, dt, st);
       if (Math.max(Math.abs(heli.x), Math.abs(heli.z)) > 5400) missionEnd(false, "Você saiu da área de voo.");
@@ -4547,6 +4672,7 @@ function frame(dt) {
     shake = Math.max(0, shake - dt * 8);
   } else if (heli && (gameState === "flying" || gameState === "ended")) st = stateVals();
   if (!paused) { systemsUpdate(dt); updateProps(dt); driftClouds(dt); updateParticles(dt); }
+  if (flying) repRecord(dt);                          // depois dos sistemas: helicóptero e mapa gravados no mesmo instante (a carga já seguiu o gancho deste quadro)
   updateHeliModel(paused ? 0 : dt);
   setBeacons(gameState === "flying" && M ? M.marks : null);
   if (window.__fast) return;
